@@ -16,7 +16,7 @@ export class AnalysisPanel {
     div.innerHTML = `
         <div id="sf-header">
             <span id="sf-title">MateIt</span>
-            <button type="button" class="sf-icon-btn active" id="sf-pin-btn" aria-label="Auto-collapse" aria-pressed="false" title="Toggle Auto-Collapse">📌</button>
+            <button type="button" id="sf-pin-btn" aria-label="Keep panel open" aria-pressed="true" title="Keep panel open"></button>
         </div>
         <div id="sf-content">
             <div class="sf-section">
@@ -69,35 +69,33 @@ export class AnalysisPanel {
 
     pinBtn.addEventListener("click", () => {
       const collapsed = panel.classList.toggle("sf-collapsed");
-      pinBtn.textContent = collapsed ? "🔽" : "📌";
-      pinBtn.classList.toggle("active", !collapsed);
-      pinBtn.setAttribute("aria-pressed", String(collapsed));
+      pinBtn.setAttribute("aria-pressed", String(!collapsed));
     });
 
-    let isDragging = false,
-      startX,
-      startY;
+    let drag;
 
     header.addEventListener("mousedown", (e) => {
-      if (e.target.closest("button")) return;
-      isDragging = true;
-      startX = e.clientX - panel.offsetLeft;
-      startY = e.clientY - panel.offsetTop;
+      if (e.button !== 0 || e.target.closest("button")) return;
+      const bounds = panel.getBoundingClientRect();
+      // Anchor the pin to the right edge when the panel changes width.
+      drag = { right: bounds.right - e.clientX, top: e.clientY - bounds.top };
       header.style.cursor = "grabbing";
     });
 
     window.addEventListener("mouseup", () => {
-      isDragging = false;
+      drag = null;
       header.style.cursor = "grab";
     });
 
     let rafId = null;
     window.addEventListener("mousemove", (e) => {
-      if (!isDragging) return;
+      if (!drag) return;
+      const right = document.documentElement.clientWidth - e.clientX - drag.right;
+      const top = e.clientY - drag.top;
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
-        panel.style.left = `${e.clientX - startX}px`;
-        panel.style.top = `${e.clientY - startY}px`;
+        panel.style.right = `${right}px`;
+        panel.style.top = `${top}px`;
         rafId = null;
       });
     });

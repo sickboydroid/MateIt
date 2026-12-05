@@ -4,6 +4,7 @@
   top: 20px;
   right: 20px;
   width: 300px;
+  box-sizing: border-box;
   background: #121212;
   color: #fff;
   border-radius: 8px;
@@ -12,36 +13,33 @@
   z-index: 10000;
   font-size: 14px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
   overflow: hidden;
-  max-height: 600px;
-  /* Fully expanded height */
 }
 
-/* COLLAPSED STATE (Hover Mode) */
-#sf-panel.sf-collapsed {
-  max-height: 44px;
-  /* Only header height */
-  width: 180px;
-  /* Smaller width */
-  opacity: 0.7;
+/* Keep the controls available while the panel has keyboard focus. */
+#sf-panel.sf-collapsed:not(:hover, :has(:focus-visible)) {
+  width: 132px;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
 }
 
-#sf-panel.sf-collapsed:hover {
-  max-height: 600px;
-  /* Expand on hover */
-  width: 300px;
-  opacity: 1;
+#sf-panel.sf-collapsed:not(:hover, :has(:focus-visible)) #sf-header {
+  border-bottom-color: transparent;
+}
+
+#sf-panel.sf-collapsed:not(:hover, :has(:focus-visible)) #sf-content {
+  display: none;
 }
 
 /* --- HEADER --- */
 #sf-header {
   background: #1f1f1f;
-  padding: 12px 15px;
+  padding: 7px 10px 7px 13px;
   cursor: grab;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   border-bottom: 1px solid #333;
   user-select: none;
 }
@@ -52,30 +50,52 @@
 
 #sf-title {
   font-weight: 700;
-  letter-spacing: 1px;
+  line-height: 20px;
   color: #e0e0e0;
 }
 
-/* COLLAPSE TOGGLE ICON */
-.sf-icon-btn {
-  background: none;
+#sf-pin-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: none;
-  color: #888;
+  border-radius: 6px;
+  background: transparent;
+  color: #bdbdbd;
   cursor: pointer;
-  font-size: 18px;
-  padding: 0 5px;
-  transition: color 0.2s;
 }
 
-.sf-icon-btn:hover {
+#sf-pin-btn:hover {
+  background: #333;
   color: #fff;
 }
 
-.sf-icon-btn.active {
-  color: #00bcd4;
+#sf-pin-btn:focus-visible {
+  outline: 2px solid #ff879e;
+  outline-offset: 2px;
 }
 
-/* Blue when 'pinned' */
+#sf-pin-btn[aria-pressed="true"] {
+  color: #ff879e;
+}
+
+#sf-pin-btn::before {
+  content: "";
+  width: 11px;
+  height: 15px;
+  background: currentColor;
+  clip-path: polygon(
+    20% 0, 80% 0, 80% 14%, 68% 14%, 68% 47%, 100% 64%,
+    100% 76%, 56% 76%, 56% 100%, 44% 100%, 44% 76%,
+    0 76%, 0 64%, 32% 47%, 32% 14%, 20% 14%
+  );
+}
+
+#sf-pin-btn[aria-pressed="false"]::before {
+  transform: rotate(35deg);
+}
 
 /* --- CONTENT --- */
 #sf-content {
