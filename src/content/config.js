@@ -1,17 +1,12 @@
-/**
- * Global Configuration and Mutable State.
- * Imported by UI (to update) and App (to read).
- */
 export const CONFIG = {
   // SVG Styles
   ARROW_COLOR: "#ed3f62ff",
   ARROW_OPACITY: "0.9",
 };
 
-export const STATE = {
+export const DEFAULT_SETTINGS = Object.freeze({
   mode: "off", // "off", "white", "black"
   limitType: "depth", // "depth" or "time"
-  depthVal: 12,
+  depthVal: 11,
   timeVal: 2000,
-  isCollapsed: false,
-};
+});

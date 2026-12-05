@@ -1,37 +1,29 @@
-import { STATE } from "../config.js";
-
-/**
- * UI Panel Manager.
- * Renders and handles interactions for the on-screen control panel.
- */
-export class UI {
-  /**
-   * @param {Object} app - Reference to the Main App instance.
-   */
-  constructor(app) {
-    this.app = app; // Reference to Main App for callbacks
-    this.render();
+export class AnalysisPanel {
+  constructor(settings, onSettingsChange) {
+    this.element = this.render(settings);
+    this.moveDisplay = this.element.querySelector("#sf-best-display");
+    this.moveText = this.moveDisplay.querySelector("#sf-best-text");
+    this.evalFill = this.element.querySelector("#sf-eval-fill");
+    this.evalText = this.element.querySelector("#sf-eval-text");
+    this.bindHeader();
+    this.bindSettings(settings, onSettingsChange);
   }
 
-  /**
-   * Renders the UI panel into the DOM.
-   */
-  render() {
+  render(settings) {
     const div = document.createElement("div");
-    this.panel = div;
     div.id = "sf-panel";
     div.hidden = true;
     div.innerHTML = `
         <div id="sf-header">
-            <span id="sf-title">STOCKFISH LOCAL</span>
-            <button class="sf-icon-btn active" id="sf-pin-btn" title="Toggle Auto-Collapse">📌</button>
+            <span id="sf-title">MateIt</span>
+            <button type="button" class="sf-icon-btn active" id="sf-pin-btn" aria-label="Auto-collapse" aria-pressed="false" title="Toggle Auto-Collapse">📌</button>
         </div>
         <div id="sf-content">
             <div class="sf-section">
                 <div class="sf-mode-group">
-                    <button class="sf-mode-btn active-off" data-mode="off">OFF</button>
-                    <button class="sf-mode-btn" data-mode="white">WHITE</button>
-                    <button class="sf-mode-btn" data-mode="black">BLACK</button>
+                    <button type="button" class="sf-mode-btn active-off" data-mode="off" aria-pressed="true">OFF</button>
+                    <button type="button" class="sf-mode-btn" data-mode="white" aria-pressed="false">WHITE</button>
+                    <button type="button" class="sf-mode-btn" data-mode="black" aria-pressed="false">BLACK</button>
                 </div>
             </div>
             <div class="sf-section">
@@ -40,21 +32,24 @@ export class UI {
                         <input type="radio" name="sf-limit-type" value="depth" class="sf-radio" checked>
                         <span class="sf-label">Depth</span>
                     </label>
-                    <input type="number" id="sf-depth-in" class="sf-input" value="${STATE.depthVal}" min="1" max="60">
+                    <input type="number" id="sf-depth-in" class="sf-input" aria-label="Search depth" value="${settings.depthVal}" min="1" max="60">
                 </div>
                 <div class="sf-row">
                     <label class="sf-limit-wrap">
                         <input type="radio" name="sf-limit-type" value="time" class="sf-radio">
                         <span class="sf-label">Time (ms)</span>
                     </label>
-                    <input type="number" id="sf-time-in" class="sf-input" value="${STATE.timeVal}" min="1" max="60000" step="100" disabled>
+                    <input type="number" id="sf-time-in" class="sf-input" aria-label="Search time in milliseconds" value="${settings.timeVal}" min="1" max="60000" step="100" disabled>
                 </div>
             </div>
             <hr style="border:0; border-top:1px solid #333; margin:15px 0;">
             <div class="sf-section">
                 <div class="sf-row">
                     <span class="sf-label">Best Move</span>
-                    <span id="sf-best-display">-</span>
+                    <span id="sf-best-display" role="status">
+                        <span class="sf-spinner" aria-hidden="true"></span>
+                        <span id="sf-best-text">-</span>
+                    </span>
                 </div>
                 <div id="sf-eval-container">
                     <div id="sf-eval-text">0.00</div>
@@ -64,16 +59,21 @@ export class UI {
         </div>
     `;
     document.body.appendChild(div);
-    this.bindEvents(div);
+    return div;
   }
 
-  /**
-   * Binds DOM events for drag-and-drop, inputs, and buttons.
-   * @param {HTMLElement} panel - The panel DOM element.
-   */
-  bindEvents(panel) {
-    // 1. Dragging Logic
+  bindHeader() {
+    const panel = this.element;
     const header = panel.querySelector("#sf-header");
+    const pinBtn = header.querySelector("#sf-pin-btn");
+
+    pinBtn.addEventListener("click", () => {
+      const collapsed = panel.classList.toggle("sf-collapsed");
+      pinBtn.textContent = collapsed ? "🔽" : "📌";
+      pinBtn.classList.toggle("active", !collapsed);
+      pinBtn.setAttribute("aria-pressed", String(collapsed));
+    });
+
     let isDragging = false,
       startX,
       startY;
@@ -101,10 +101,12 @@ export class UI {
         rafId = null;
       });
     });
+  }
 
-    // 2. State & Inputs
-    const depthIn = document.getElementById("sf-depth-in");
-    const timeIn = document.getElementById("sf-time-in");
+  bindSettings(settings, onSettingsChange) {
+    const panel = this.element;
+    const depthIn = panel.querySelector("#sf-depth-in");
+    const timeIn = panel.querySelector("#sf-time-in");
 
     panel
       .querySelectorAll("input")
@@ -112,23 +114,13 @@ export class UI {
         i.addEventListener("mousedown", (e) => e.stopPropagation())
       );
 
-    // Pin/Collapse
-    const pinBtn = document.getElementById("sf-pin-btn");
-    pinBtn.addEventListener("click", () => {
-      STATE.isCollapsed = !STATE.isCollapsed;
-      panel.classList.toggle("sf-collapsed", STATE.isCollapsed);
-      pinBtn.innerText = STATE.isCollapsed ? "🔽" : "📌";
-      pinBtn.classList.toggle("active", !STATE.isCollapsed);
-    });
-
-    // Limit Type (Depth vs Time)
-    panel.querySelectorAll(".sf-radio").forEach((r) =>
-      r.addEventListener("change", (e) => {
-        STATE.limitType = e.target.value;
-        const isDepth = STATE.limitType === "depth";
+    panel.querySelectorAll(".sf-radio").forEach((radio) =>
+      radio.addEventListener("change", () => {
+        settings.limitType = radio.value;
+        const isDepth = settings.limitType === "depth";
         depthIn.disabled = !isDepth;
         timeIn.disabled = isDepth;
-        this.app.onSettingsChange();
+        onSettingsChange();
       })
     );
 
@@ -136,42 +128,42 @@ export class UI {
       input.addEventListener("change", () => {
         const value = input.valueAsNumber;
         if (Number.isInteger(value)) {
-          STATE[key] = Math.max(Number(input.min), Math.min(Number(input.max), value));
+          settings[key] = Math.max(Number(input.min), Math.min(Number(input.max), value));
         }
-        input.value = STATE[key];
-        this.app.onSettingsChange();
+        input.value = settings[key];
+        onSettingsChange();
       });
     }
 
-    // 3. Mode Switching
     const modeBtns = panel.querySelectorAll(".sf-mode-btn");
-    modeBtns.forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        const mode = e.target.getAttribute("data-mode");
-        STATE.mode = mode;
-
-        // Update UI classes
-        modeBtns.forEach((b) => {
-          b.className = "sf-mode-btn";
-          if (b === e.target)
-            b.classList.add(mode === "off" ? "active-off" : "active-on");
-        });
-
-        // Notify App
-        this.app.onSettingsChange();
+    for (const button of modeBtns) {
+      button.addEventListener("click", () => {
+        settings.mode = button.dataset.mode;
+        for (const option of modeBtns) {
+          const selected = option === button;
+          option.classList.toggle("active-off", selected && settings.mode === "off");
+          option.classList.toggle("active-on", selected && settings.mode !== "off");
+          option.setAttribute("aria-pressed", String(selected));
+        }
+        onSettingsChange();
       });
-    });
+    }
   }
 
   /**
-   * Updates the UI panel with the best move and engine evaluation.
-   * @param {string} move - The best move in algebraic notation (e.g. "e2e4").
-   * @param {string} score - The evaluation score string (e.g. "+1.50" or "M3").
+   * @param {"idle"|"thinking"|"result"|"error"} status
+   * @param {{ bestMove: string|null, score: string }} [result] Stockfish's UCI move and evaluation.
    */
-  updateInfo(move, score) {
-    document.getElementById("sf-best-display").innerText = move || "-";
-    const bar = document.getElementById("sf-eval-fill");
-    const txt = document.getElementById("sf-eval-text");
+  showAnalysis(status, result) {
+    const labels = {
+      idle: "-",
+      thinking: "Thinking…",
+      result: result?.bestMove || "-",
+      error: "Engine error",
+    };
+    this.moveDisplay.dataset.state = status;
+    this.moveText.textContent = labels[status];
+    const score = result?.score;
 
     let percent = 50;
     let displayScore = "0.00";
@@ -182,13 +174,11 @@ export class UI {
     } else {
       const val = parseFloat(score || 0);
       displayScore = (val > 0 ? "+" : "") + val.toFixed(2);
-      // Sigmoid function for visual bar
+      // Map the pawn score to a percentage, centered at 50%.
       percent = (1 / (1 + Math.exp(-0.5 * val))) * 100;
     }
 
-    // Score is correct as received, visual sign matches player perspective.
-
-    txt.innerText = displayScore;
-    bar.style.width = `${percent}%`;
+    this.evalText.textContent = displayScore;
+    this.evalFill.style.width = `${percent}%`;
   }
 }

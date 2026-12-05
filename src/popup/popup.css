@@ -1,0 +1,48 @@
+body {
+  box-sizing: border-box;
+  width: 320px;
+  margin: 0;
+  padding: 18px;
+  background: #121212;
+  color: #f5f5f5;
+  font: 13px/1.55 system-ui, sans-serif;
+}
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+p {
+  margin: 0;
+  color: #c5c5c5;
+}
+
+a {
+  color: #ff879e;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.button:not([hidden]) {
+  display: block;
+  margin-top: 14px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #ff879e;
+  color: #231117;
+  font-weight: 650;
+  text-align: center;
+}
+
+footer {
+  display: flex;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid #303030;
+  font-size: 12px;
+}
