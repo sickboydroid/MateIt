@@ -1,6 +1,6 @@
 export const CONFIG = {
   // SVG Styles
-  ARROW_COLOR: "#ed3f62ff",
+  ARROW_COLOR: "#86ddbf",
   ARROW_OPACITY: "0.9",
 };
 

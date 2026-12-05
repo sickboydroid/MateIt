@@ -29,9 +29,9 @@ This will create a `dist` folder containing the extension. Then install the exte
 ## 🚀 Usage
 
 1. Open the toolbar popup. If you're already on Chess.com, it prompts you to start a bot game or open an analysis board. On other sites it offers an **Open Chess.com** button.
-2. Once the board loads, select **WHITE** or **BLACK** in the overlay. MateIt searches on that side's turn. Select **OFF** to cancel analysis.
-3. Search at the default depth of **11**, enter another depth, or switch to a time limit in milliseconds. The panel shows **Thinking…** until Stockfish returns a result.
-4. The arrow marks the best move. A positive evaluation favors the side to move, and a negative one favors its opponent. `+M3` means the side to move can force mate in three moves.
+2. Once the board loads, select **White** or **Black** in the overlay. MateIt runs the configured search for your side and a short evaluation for the opponent's turn. Select **Off** to cancel analysis.
+3. Search at the default depth of **11**, enter another depth, or switch to a time limit in milliseconds. The status row shows search depth as Stockfish refines the position. On your turn the panel can show a candidate move before the full search completes.
+4. The win estimate and evaluation always use the side you selected. MateIt keeps the previous position's estimate visible and labels it until fresh data arrives. A positive evaluation favors your side. `+M3` means your side can force mate in three moves. The bundled engine's win estimate is a heuristic derived from its position score.
 
 Use MateIt on analysis boards and against bots. Chess.com prohibits engine assistance during live games against human opponents.
 
@@ -41,11 +41,11 @@ Run `npm test` for the board, engine, and UI tests, then `npm run build` to pack
 
 - `src/popup/` handles the toolbar popup and reads the active tab using the extension's Chess.com host permission.
 - `src/content/chess/` reads the board and position. `src/content/app.js` coordinates searches, and `src/content/ui/panel.js` renders the controls and search status.
-- `src/background.js` opens the offscreen document. `src/engine/offscreen.js` runs Stockfish in a worker and returns results to the content script.
+- `src/background.js` opens the offscreen document. `src/engine/session.js` keeps a WebAssembly worker warm, streams UCI updates, and waits for canceled searches to finish before starting the latest position. The content script caches completed results for recent positions.
 
 ## 👏 Credits
 
-- **Stockfish:** The engine doing all the heavy lifting. Distributed under GPLv3.
+- **Stockfish:** The bundled [Stockfish.js 10.0.2 WebAssembly build](https://www.npmjs.com/package/stockfish.js/v/10.0.2) is distributed under GPLv3. See the [upstream source](https://github.com/lichess-org/stockfish.js/tree/ddugovic) and the [license](public/engine/COPYING.txt).
 - **Chess.js:** The library that translates "Knight to f3" into something the engine actually understands.
 - **Me:** For building this thing.
 - **You:** For actually reading and using it.

@@ -9,12 +9,16 @@ export class LocalEngineService {
 
       const port = chrome.runtime.connect({ name: "mateit-engine" });
       this.port = port;
-      port.onMessage.addListener(({ id, error, bestMove, score }) => {
-        if (this.job?.id !== id) return;
+      port.onMessage.addListener(({ id, type, error, result }) => {
+        if (this.port !== port || this.job?.id !== id) return;
         const job = this.job;
+        if (type === "progress") {
+          job.onProgress?.(result);
+          return;
+        }
         this.job = null;
         if (error) job.reject(new Error(error));
-        else job.resolve({ bestMove, score });
+        else job.resolve(result);
       });
       port.onDisconnect.addListener(() => {
         const message = chrome.runtime.lastError?.message;
@@ -33,17 +37,31 @@ export class LocalEngineService {
     }
   }
 
+  async warm() {
+    try {
+      const port = await this.connect();
+      if (!this.job) port.postMessage({ type: "warm" });
+    } catch {
+      // The first actual search will retry and report a failure if needed.
+    }
+  }
+
   cancel() {
     const job = this.job;
     if (!job) return;
     this.job = null;
     job.resolve(null);
-    this.port?.postMessage({ type: "cancel", id: job.id });
+    try {
+      this.port?.postMessage({ type: "cancel", id: job.id });
+    } catch {
+      this.port = null;
+    }
   }
 
-  getBestMove(id, limit, fen) {
+  getBestMove(id, limit, fen, onProgress) {
+    this.cancel();
     return new Promise((resolve, reject) => {
-      const job = { id, resolve, reject };
+      const job = { id, resolve, reject, onProgress };
       this.job = job;
       this.connect().then((port) => {
         if (this.job === job) port.postMessage({ type: "search", id, limit, fen });
