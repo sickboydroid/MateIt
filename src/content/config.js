@@ -1,6 +1,6 @@
 export const ARROW_COLORS = Object.freeze({
-  own: "#b69cff",
-  opponent: "#e8b572",
+  own: "#ff982f",
+  opponent: "#55c7ff",
 });
 
 export const MAX_DEPTH = 20;

@@ -63,7 +63,7 @@ test("streams and caches estimates on both turns without clearing the previous e
   assert.equal(arrow("own").getAttribute("stroke-dasharray"), null);
   assert.equal(arrow("own").parentElement.dataset.preview, "true");
   assert.match(arrow("own").getAttribute("stroke"), /^url\(#sf-arrow-search\)/);
-  assert.equal(shimmer().getAttribute("dur"), "480ms");
+  assert.equal(shimmer().getAttribute("dur"), "1s");
   const previewOpacity = Number(arrow("own").parentElement.getAttribute("opacity"));
   jobs[0].update(info("e2e4", 100, 11));
   jobs[0].update(info("e2e4", 100, 11));

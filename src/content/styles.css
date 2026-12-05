@@ -378,7 +378,7 @@
     position: absolute;
     inset: 0;
     background: linear-gradient(90deg, transparent 34%, #e3d7ff90 50%, transparent 66%);
-    animation: sf-meter-shimmer 640ms linear infinite;
+    animation: sf-meter-shimmer 1s linear infinite;
   }
 }
 

@@ -28,7 +28,7 @@ function searchGradient(axis, color) {
     band.append(svgElement("animate", {
       attributeName: "offset",
       values: `${start};${end}`,
-      dur: "480ms",
+      dur: "1s",
       repeatCount: "indefinite",
     }));
     gradient.append(band);
@@ -77,7 +77,7 @@ export const Visuals = {
     const shape = svgElement("g", {
       "data-kind": kind,
       "data-preview": preview,
-      opacity: own ? (preview ? 0.68 : 0.84) : (preview ? 0.50 : 0.38),
+      opacity: own ? (preview ? 0.68 : 0.84) : (preview ? 0.72 : 0.64),
     });
     const [x1, y1] = coords(from, flipped);
     const [x2, y2] = coords(to, flipped);
