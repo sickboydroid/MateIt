@@ -30,8 +30,8 @@ This will create a `dist` folder containing the extension. Then install the exte
 
 1. Open the toolbar popup. If you're already on Chess.com, it prompts you to start a bot game or open an analysis board. On other sites it offers an **Open Chess.com** button.
 2. Once the board loads, select **White** or **Black** in the overlay. MateIt runs the configured search for your side and a short evaluation for the opponent's turn. Select **Off** to cancel analysis.
-3. Search at the default depth of **11**, enter another depth, or switch to a time limit in milliseconds. The status row shows search depth as Stockfish refines the position. On your turn the panel can show a candidate move before the full search completes.
-4. The win estimate and evaluation always use the side you selected. MateIt keeps the previous position's estimate visible and labels it until fresh data arrives. A positive evaluation favors your side. `+M3` means your side can force mate in three moves. The bundled engine's win estimate is a heuristic derived from its position score.
+3. MateIt searches to depth **15** by default. The **Search settings** icon opens the depth control, which accepts values from **1 to 20**. On your turn the panel can show a candidate move while the search is still running.
+4. The win estimate uses the side you selected. MateIt dims the previous estimate until fresh data arrives. Hover over the estimate to see its position score. A positive score favors your side, and `+M3` means your side can force mate in three moves. The win estimate is a heuristic derived from that score.
 
 Use MateIt on analysis boards and against bots. Chess.com prohibits engine assistance during live games against human opponents.
 

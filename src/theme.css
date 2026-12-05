@@ -1,12 +1,12 @@
 #sf-panel,
 .mateit-popup {
-  --mateit-bg: #181a19;
-  --mateit-surface: #202321;
-  --mateit-hover: #2a302d;
-  --mateit-border: #333936;
-  --mateit-text: #edf2ee;
-  --mateit-muted: #a3aea7;
-  --mateit-accent: #86ddbf;
-  --mateit-accent-dark: #182f27;
+  --mateit-bg: #171b26;
+  --mateit-surface: #202636;
+  --mateit-hover: #2b3449;
+  --mateit-border: #313b51;
+  --mateit-text: #f0f3fc;
+  --mateit-muted: #a4afc6;
+  --mateit-accent: #a4bdff;
+  --mateit-accent-dark: #243455;
   --mateit-font: system-ui, -apple-system, "Segoe UI", sans-serif;
 }

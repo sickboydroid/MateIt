@@ -1,72 +1,62 @@
+const ACTIVITY_DELAY = 180;
+
 export class AnalysisPanel {
   constructor(settings, onSettingsChange) {
-    this.element = this.render(settings);
+    this.element = this.render();
     const find = (name) => this.element.querySelector(`#sf-${name}`);
     this.status = find("status");
-    this.statusText = find("status-text");
-    this.searchDetails = find("search-details");
-    this.progress = find("progress");
     this.moveLabel = find("move-label");
     this.moveText = find("best-text");
     this.evalTitle = find("eval-title");
     this.evalMeter = find("eval-meter");
     this.evalText = find("eval-text");
-    this.evalDetail = find("eval-detail");
     this.compactEval = find("compact-eval");
-    this.score = find("score");
     this.bindHeader();
     this.bindSettings(settings, onSettingsChange);
   }
 
-  render(settings) {
+  render() {
     const div = document.createElement("div");
     div.id = "sf-panel";
     div.hidden = true;
     div.innerHTML = `
       <div id="sf-header">
-        <span id="sf-title">MateIt</span>
+        <div class="sf-brand">
+          <span id="sf-title">MateIt</span>
+          <span id="sf-activity" aria-hidden="true"></span>
+        </div>
         <span id="sf-compact-eval" class="sf-number" hidden></span>
-        <button type="button" id="sf-pin-btn" aria-label="Keep panel open" aria-pressed="true" title="Keep panel open"></button>
+        <div class="sf-header-actions">
+          <button type="button" id="sf-settings-btn" class="sf-icon-btn" aria-label="Search settings" aria-expanded="false" aria-controls="sf-settings" title="Search settings"></button>
+          <button type="button" id="sf-pin-btn" class="sf-icon-btn" aria-label="Keep panel open" aria-pressed="true" title="Keep panel open"></button>
+        </div>
       </div>
-      <div id="sf-content">
-        <div id="sf-status" data-state="idle">
-          <div class="sf-row">
-            <span id="sf-status-text" role="status">Choose a side to analyze</span>
-            <span id="sf-search-details"></span>
+      <div id="sf-body">
+        <div class="sf-body-clip">
+          <div id="sf-content">
+            <div class="sf-evaluation">
+              <span id="sf-eval-title" class="sf-label">Win estimate</span>
+              <strong id="sf-eval-text" class="sf-number">—</strong>
+              <div id="sf-eval-meter" aria-hidden="true"><span></span></div>
+            </div>
+            <div class="sf-result">
+              <span id="sf-move-label" class="sf-label">Best move</span>
+              <strong id="sf-best-text" class="sf-number">—</strong>
+            </div>
+            <p id="sf-status" role="status" data-state="idle"></p>
+            <div class="sf-mode-group" role="group" aria-label="Side to analyze">
+              <button type="button" class="sf-mode-btn" data-mode="off" aria-pressed="true">Off</button>
+              <button type="button" class="sf-mode-btn" data-mode="white" aria-pressed="false">White</button>
+              <button type="button" class="sf-mode-btn" data-mode="black" aria-pressed="false">Black</button>
+            </div>
+            <section id="sf-settings" aria-label="Search settings" hidden>
+              <div class="sf-result">
+                <label for="sf-depth-in">Search depth</label>
+                <input type="number" id="sf-depth-in" min="1" max="20" aria-describedby="sf-depth-help">
+              </div>
+              <p id="sf-depth-help">Measured in half-moves. Higher depth can take longer.</p>
+            </section>
           </div>
-          <div id="sf-progress" aria-hidden="true"><span></span></div>
-        </div>
-        <section class="sf-evaluation" aria-label="Position evaluation">
-          <div class="sf-row">
-            <span id="sf-eval-title" class="sf-label">Win estimate</span>
-            <span id="sf-score" class="sf-number" title="Position evaluation from the selected side’s perspective">—</span>
-          </div>
-          <div class="sf-row sf-eval-value">
-            <strong id="sf-eval-text" class="sf-number">—</strong>
-            <span id="sf-eval-detail"></span>
-          </div>
-          <div id="sf-eval-meter" aria-hidden="true"><span></span></div>
-        </section>
-        <div class="sf-row sf-best-move">
-          <span id="sf-move-label" class="sf-label">Best move</span>
-          <strong id="sf-best-text" class="sf-number">—</strong>
-        </div>
-        <div class="sf-mode-group" role="group" aria-label="Side to analyze">
-          <button type="button" class="sf-mode-btn" data-mode="off" aria-pressed="true">Off</button>
-          <button type="button" class="sf-mode-btn" data-mode="white" aria-pressed="false">White</button>
-          <button type="button" class="sf-mode-btn" data-mode="black" aria-pressed="false">Black</button>
-        </div>
-        <div class="sf-limits" role="group" aria-label="Search limit">
-          <label class="sf-limit-wrap">
-            <input type="radio" name="sf-limit-type" value="depth" class="sf-radio" checked>
-            <span>Depth</span>
-          </label>
-          <input type="number" id="sf-depth-in" class="sf-input" aria-label="Search depth" value="${settings.depthVal}" min="1" max="60">
-          <label class="sf-limit-wrap">
-            <input type="radio" name="sf-limit-type" value="time" class="sf-radio">
-            <span>Time (ms)</span>
-          </label>
-          <input type="number" id="sf-time-in" class="sf-input" aria-label="Search time in milliseconds" value="${settings.timeVal}" min="1" max="60000" step="100" disabled>
         </div>
       </div>
     `;
@@ -115,35 +105,26 @@ export class AnalysisPanel {
 
   bindSettings(settings, onSettingsChange) {
     const panel = this.element;
-    const depthIn = panel.querySelector("#sf-depth-in");
-    const timeIn = panel.querySelector("#sf-time-in");
+    const toggle = panel.querySelector("#sf-settings-btn");
+    const drawer = panel.querySelector("#sf-settings");
+    const input = panel.querySelector("#sf-depth-in");
 
-    panel
-      .querySelectorAll("input")
-      .forEach((i) =>
-        i.addEventListener("mousedown", (e) => e.stopPropagation())
-      );
-
-    panel.querySelectorAll(".sf-radio").forEach((radio) =>
-      radio.addEventListener("change", () => {
-        settings.limitType = radio.value;
-        const isDepth = settings.limitType === "depth";
-        depthIn.disabled = !isDepth;
-        timeIn.disabled = isDepth;
+    toggle.addEventListener("click", () => {
+      drawer.hidden = !drawer.hidden;
+      toggle.setAttribute("aria-expanded", String(!drawer.hidden));
+    });
+    input.value = settings.depthVal;
+    input.addEventListener("change", () => {
+      const value = input.valueAsNumber;
+      const depth = Number.isInteger(value)
+        ? Math.max(Number(input.min), Math.min(Number(input.max), value))
+        : settings.depthVal;
+      input.value = depth;
+      if (depth !== settings.depthVal) {
+        settings.depthVal = depth;
         onSettingsChange();
-      })
-    );
-
-    for (const [input, key] of [[depthIn, "depthVal"], [timeIn, "timeVal"]]) {
-      input.addEventListener("change", () => {
-        const value = input.valueAsNumber;
-        if (Number.isInteger(value)) {
-          settings[key] = Math.max(Number(input.min), Math.min(Number(input.max), value));
-        }
-        input.value = settings[key];
-        onSettingsChange();
-      });
-    }
+      }
+    });
 
     const modeBtns = panel.querySelectorAll(".sf-mode-btn");
     for (const button of modeBtns) {
@@ -158,48 +139,44 @@ export class AnalysisPanel {
     }
   }
 
-  showAnalysis({ state, ownTurn, limit, result, bestMove, evaluation, mode, previous }) {
-    const searching = state === "search";
-    const terminal = result?.depth === 0 && result.bestMove === null;
-    const ready = terminal ? (result.score?.type === "mate" ? "Checkmate" : "Stalemate") :
-      ownTurn ? (bestMove ? "Move ready" : "Position evaluated") : "Opponent to move";
-    const labels = {
-      idle: "Choose a side to analyze",
-      board: "Waiting for the board",
-      search: ownTurn ? (result ? "Comparing moves" : "Analyzing position") : "Evaluating opponent’s turn",
-      ready,
-      error: "Analysis unavailable",
-    };
+  updateStatus(state) {
+    if (this.status.dataset.state === state) return;
+    clearTimeout(this.activityTimer);
     this.status.dataset.state = state;
-    if (this.statusText.textContent !== labels[state]) this.statusText.textContent = labels[state];
+    this.status.textContent = state === "error" ? "Analysis unavailable" : "";
+    this.element.classList.remove("sf-searching");
+    if (state === "search") {
+      this.activityTimer = setTimeout(() => {
+        this.element.classList.add("sf-searching");
+        this.status.textContent = "Analyzing position";
+      }, ACTIVITY_DELAY);
+    }
+  }
 
-    const depth = result?.depth;
-    const time = result?.elapsed;
-    const fraction = limit?.type === "time" ? time / limit.value : depth / limit?.value;
-    this.progress.dataset.started = String(Boolean(searching && depth != null));
-    this.progress.style.setProperty("--sf-progress", `${Math.min(fraction || 0, 0.96) * 100}%`);
-    this.searchDetails.textContent = depth == null ? "" :
-      searching && limit?.type === "depth" && ownTurn ? `Depth ${depth}/${limit.value}` :
-      time >= 100 ? `Depth ${depth} · ${(time / 1000).toFixed(1)}s` : `Depth ${depth}`;
-
-    this.moveLabel.textContent = searching && bestMove ? "Candidate move" : "Best move";
+  showAnalysis({ state, result, bestMove, evaluation, mode, previous }) {
+    this.updateStatus(state);
+    const terminal = result?.depth === 0 && result.bestMove === null;
     const promotion = bestMove?.[4]?.toUpperCase();
-    this.moveText.textContent = bestMove ? `${bestMove.slice(0, 2)} → ${bestMove.slice(2, 4)}${promotion ? `=${promotion}` : ""}` : "—";
+    const move = bestMove ? `${bestMove.slice(0, 2)} → ${bestMove.slice(2, 4)}${promotion ? `=${promotion}` : ""}` : "—";
+    this.moveLabel.textContent = terminal ? "Position" : "Best move";
+    this.moveText.textContent = terminal ? (result.score?.type === "mate" ? "Checkmate" : "Stalemate") : move;
 
-    this.evalTitle.textContent = evaluation?.modeled ? "Win chance" : "Win estimate";
-    this.evalTitle.title = evaluation?.modeled ? "Stockfish’s estimate for the selected side" :
-      "Approximate odds from Stockfish’s score. Draws are not modeled separately.";
+    const label = evaluation?.modeled ? "Win chance" : "Win estimate";
     const chance = evaluation ? `${Math.round(evaluation.chance)}%` : "";
+    const side = mode === "white" ? "White" : "Black";
+    const title = evaluation
+      ? `${label} for ${side}: ${chance} (${evaluation.score})${previous ? " · Previous position" : ""}`
+      : "Choose a side to see its estimated chance of winning";
+    this.evalTitle.textContent = label;
     this.evalText.textContent = chance || "—";
-    this.score.textContent = evaluation?.score ?? "—";
+    this.evalText.title = title;
+    this.evalText.setAttribute("aria-label", title);
+    this.evalText.dataset.previous = String(Boolean(previous));
     this.evalMeter.style.setProperty("--sf-chance", `${evaluation?.chance ?? 0}%`);
     this.evalMeter.dataset.previous = String(Boolean(previous));
-    const side = mode === "white" ? "White" : "Black";
-    const detail = evaluation ? `${side}${previous ? " · previous position" : ""}` : "";
-    this.evalDetail.textContent = detail;
     this.compactEval.textContent = chance;
     this.compactEval.hidden = !evaluation;
     this.compactEval.dataset.previous = String(Boolean(previous));
-    this.compactEval.title = chance ? `${this.evalTitle.textContent} · ${detail}` : "";
+    this.compactEval.title = chance ? title : "";
   }
 }

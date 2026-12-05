@@ -36,7 +36,7 @@ export class AnalysisApp {
 
   async process() {
     const { board, fen } = this.view;
-    const { mode, limitType, depthVal, timeVal } = this.settings;
+    const { mode, depthVal } = this.settings;
     const request = ++this.request;
     this.engine.cancel();
     this.bestMove = null;
@@ -51,8 +51,8 @@ export class AnalysisApp {
     const side = mode === "white" ? "w" : "b";
     const ownTurn = turn === side;
     const limit = ownTurn
-      ? { type: limitType, value: limitType === "depth" ? depthVal : timeVal }
-      : { type: "depth", value: limitType === "depth" ? Math.min(depthVal, QUICK_DEPTH) : QUICK_DEPTH, movetime: QUICK_TIME };
+      ? { type: "depth", value: depthVal }
+      : { type: "depth", value: Math.min(depthVal, QUICK_DEPTH), movetime: QUICK_TIME };
 
     const render = (state, result) => {
       if (result?.score && (this.reading?.fen !== fen || result.depth >= this.reading.result.depth)) {
@@ -65,7 +65,7 @@ export class AnalysisApp {
         this.draw();
       }
       this.ui.showAnalysis({
-        state, ownTurn, limit, result, bestMove, evaluation, mode,
+        state, result, bestMove, evaluation, mode,
         previous: Boolean(evaluation && this.reading.fen !== fen),
       });
     };
@@ -79,7 +79,7 @@ export class AnalysisApp {
     if (cached) {
       this.reading = { fen, turn, result: cached.result };
       if ((!ownTurn && cached.result.score) ||
-          (cached.limit.type === limit.type && cached.limit.value === limit.value && cached.limit.movetime === limit.movetime)) {
+          (cached.limit.value === limit.value && cached.limit.movetime === limit.movetime)) {
         render("ready", cached.result);
         return;
       }
