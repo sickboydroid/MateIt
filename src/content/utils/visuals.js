@@ -18,17 +18,37 @@ function coords(square, flipped) {
   return flipped ? [7.5 - file, rank + 0.5] : [file + 0.5, 7.5 - rank];
 }
 
+function searchGradient(axis, color) {
+  const gradient = svgElement("linearGradient", { id: "sf-arrow-search", gradientUnits: "userSpaceOnUse", ...axis });
+  const stop = (offset, shade) => svgElement("stop", { offset, "stop-color": shade });
+  gradient.append(stop(0, color));
+  // Move a narrow highlight along the shaft. The same gradient paints solid and dotted strokes.
+  for (const [start, end, shade] of [[0, 0.76, color], [0.12, 0.88, "#fff7ed"], [0.24, 1, color]]) {
+    const band = stop(start, shade);
+    band.append(svgElement("animate", {
+      attributeName: "offset",
+      values: `${start};${end}`,
+      dur: "480ms",
+      repeatCount: "indefinite",
+    }));
+    gradient.append(band);
+  }
+  gradient.append(stop(1, color));
+  return gradient;
+}
+
 export const Visuals = {
   drawArrow(board, arrow, flipped) {
     document.getElementById("sf-svg-layer")?.remove();
     if (!board || !arrow) return;
 
-    const { move, kind, preview = false } = arrow;
+    const { move, kind, preview = false, animateSearch = true } = arrow;
     const match = MOVE.exec(move);
     if (!match) return;
     const [, from, to, promotion] = match;
     const own = kind === "own";
     const color = ARROW_COLORS[kind];
+    const shimmer = preview && animateSearch && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const label = own ? (preview ? "Suggested move" : "Best move") : "Opponent prediction";
     const promoted = promotion ? `, promotes to ${PROMOTIONS[promotion]}` : "";
 
@@ -57,16 +77,19 @@ export const Visuals = {
     const shape = svgElement("g", {
       "data-kind": kind,
       "data-preview": preview,
-      opacity: own ? (preview ? 0.62 : 0.84) : (preview ? 0.32 : 0.44),
+      opacity: own ? (preview ? 0.68 : 0.84) : (preview ? 0.50 : 0.38),
     });
     const [x1, y1] = coords(from, flipped);
     const [x2, y2] = coords(to, flipped);
+    const axis = { x1, y1, x2, y2 };
+    if (shimmer) defs.append(searchGradient(axis, color));
     shape.append(svgElement("line", {
-      x1, y1, x2, y2,
+      ...axis,
       class: "sf-arrow-line",
-      stroke: color,
+      stroke: shimmer ? `url(#sf-arrow-search) ${color}` : color,
       "stroke-width": own ? 0.15 : 0.10,
       "stroke-linecap": "round",
+      ...(!own && { "stroke-dasharray": "0.001 0.18" }),
       "marker-end": "url(#sf-arrow-head)",
     }));
     svg.append(defs, shape);

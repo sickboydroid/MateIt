@@ -10,6 +10,17 @@ function placementOf(fen) {
   return fen.split(" ", 1)[0];
 }
 
+export function formatSuggestedMove(fen, move) {
+  const from = move.slice(0, 2);
+  const to = move.slice(2, 4);
+  const promotion = move[4];
+  try {
+    return new Chess(fen).move({ from, to, promotion }).san;
+  } catch {
+    return `${from} → ${to}${promotion ? `=${promotion.toUpperCase()}` : ""}`;
+  }
+}
+
 function readBoard(board) {
   const squares = new Map();
   for (const piece of board.querySelectorAll(".piece")) {

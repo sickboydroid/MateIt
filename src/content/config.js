@@ -9,6 +9,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   depthVal: 20,
   finalArrowOnly: false,
   showArrows: true,
-  showOpponentArrows: true,
+  showOpponentMoves: false,
+  showMoveText: false,
   showWinEstimate: true,
+  animateSearch: true,
 });

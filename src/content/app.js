@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS } from "./config.js";
 import { BoardObserver } from "./chess/board.js";
 import { summarizeEvaluation } from "./chess/evaluation.js";
+import { formatSuggestedMove } from "./chess/position.js";
 import { AnalysisPanel } from "./ui/panel.js";
 import { LocalEngineService } from "./services/engine.js";
 import { saveSettings } from "./services/settings.js";
@@ -36,12 +37,13 @@ export class AnalysisApp {
   }
 
   draw() {
-    const { showArrows, showOpponentArrows, finalArrowOnly } = this.settings;
+    const { showArrows, showOpponentMoves, showMoveText, finalArrowOnly, animateSearch } = this.settings;
     const preview = this.analysisState === "search";
-    const visible = showArrows && this.bestMove && (!finalArrowOnly || !preview) &&
-      (this.arrowSide === "own" || showOpponentArrows);
-    const arrow = visible ? { move: this.bestMove, kind: this.arrowSide, preview } : null;
+    const kind = this.arrowSide;
+    const move = (!finalArrowOnly || !preview) && (kind === "own" || showOpponentMoves) ? this.bestMove : null;
+    const arrow = showArrows && move ? { move, kind, preview, animateSearch } : null;
     Visuals.drawArrow(this.view.board, arrow, this.view.flipped);
+    this.ui.showMove(showMoveText && move ? formatSuggestedMove(this.view.fen, move) : "", kind);
   }
 
   async process() {
@@ -66,7 +68,7 @@ export class AnalysisApp {
       ? { type: "depth", value: depthVal }
       : { type: "depth", value: Math.min(depthVal, QUICK_DEPTH), movetime: QUICK_TIME };
 
-    const previewDepth = Math.ceil(limit.value / 2);
+    const previewDepth = ownTurn ? Math.ceil(limit.value / 2) : 1;
     let challenger;
     const render = (state, result) => {
       if (result?.score && (this.reading?.fen !== fen || result.depth >= this.reading.result.depth)) {
