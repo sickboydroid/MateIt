@@ -117,14 +117,22 @@ test("a canceled UCI search drains before the warm worker takes the newest posit
   assert.deepEqual(commands, ["uci", "setoption name Contempt value 0", "isready", `position fen ${DEFAULT_POSITION}`, "go depth 8 movetime 120", "stop"]);
   emit("info depth 5 score cp 35 time 21 pv c2c4\nbestmove c2c4");
   assert.deepEqual(commands.slice(-2), [`position fen ${DEFAULT_POSITION}`, "go depth 8 movetime 120"]);
-  emit("info depth 7 score cp 80 lowerbound pv d2d4\ninfo depth 8 score cp 30 time 41 pv e2e4\nbestmove e2e4");
+  emit("info depth 7 score cp 80 lowerbound pv d2d4\ninfo depth 8 score cp 30 time 41 pv e2e4 e7e5\nbestmove e2e4 ponder c7c5");
   assert.deepEqual(messages.map(({ type, id, result }) => [type, id, result.bestMove]), [
     ["progress", 1, "c2c4"], ["progress", 3, "e2e4"], ["result", 3, "e2e4"],
   ]);
+  assert.equal(messages[1].result.reply, "e7e5");
+  assert.equal(messages[2].result.reply, "c7c5");
   receive(4);
   emit("info depth 0 score mate 0");
   assert.deepEqual(messages.at(-1), { type: "result", id: 4, result: {
-    bestMove: null, score: { type: "mate", value: 0 }, depth: 0, elapsed: 0, wdl: null,
+    bestMove: null, reply: null, score: { type: "mate", value: 0 }, depth: 0, elapsed: 0, wdl: null,
   } });
+  receive(5);
+  emit("info depth 8 score cp 30 pv d2d4 d7d5\nbestmove e2e4");
+  assert.equal(messages.at(-1).result.reply, null);
+  receive(6);
+  emit("info depth 8 score cp 30 pv e2e4 e7e5\nbestmove e2e4");
+  assert.equal(messages.at(-1).result.reply, "e7e5");
   assert.equal(workers, 1);
 });

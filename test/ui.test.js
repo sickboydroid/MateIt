@@ -33,6 +33,8 @@ test("streams and caches estimates on both turns without clearing the previous e
   const toggle = document.querySelector("#sf-settings-btn");
   const drawer = document.querySelector("#sf-settings");
   const arrowVisible = () => Boolean(board.querySelector("#sf-svg-layer"));
+  const arrow = (kind) => board.querySelector(`[data-kind="${kind}"] .sf-arrow-line`);
+  const arrowKey = document.querySelector("#sf-arrow-key");
   const choose = (mode) => document.querySelector(`[data-mode="${mode}"]`).click();
   assert.equal(status.dataset.state, "idle");
   assert.equal(chance.textContent, "—");
@@ -50,6 +52,8 @@ test("streams and caches estimates on both turns without clearing the previous e
   assert.equal(arrowVisible(), false);
   jobs[0].update(info("d2d4", 100, 10));
   assert.equal(arrowVisible(), true);
+  assert.equal(arrow("own").getAttribute("stroke-dasharray"), "0.23 0.16");
+  assert.match(arrowKey.textContent, /Your move · updating/);
   jobs[0].update(info("e2e4", 100, 11));
   jobs[0].update(info("e2e4", 100, 11));
   assert.equal(app.bestMove, "d2d4");
@@ -81,18 +85,27 @@ test("streams and caches estimates on both turns without clearing the previous e
 
   const wait = drawer.querySelector('[name="finalArrowOnly"]');
   const showArrows = drawer.querySelector('[name="showArrows"]');
+  const showOpponent = drawer.querySelector('[name="showOpponentArrows"]');
   const estimate = drawer.querySelector('[name="showWinEstimate"]');
   wait.click();
   jobs[1].update(info("d2d4", 200, 9));
   assert.equal(arrowVisible(), false);
 
-  jobs[1].resolve(info("e2e4", 200, 12));
+  jobs[1].resolve({ ...info("e2e4", 200, 12), reply: "e7e5" });
   await flush();
   assert.equal(status.dataset.state, "ready");
   assert.equal(chance.textContent, "69%");
   assert.equal(status.textContent, "Done");
   assert.equal(arrowVisible(), true);
   assert.equal(app.bestMove, "e2e4");
+  assert.equal(arrow("own").getAttribute("stroke-dasharray"), "none");
+  assert.equal(arrow("reply").getAttribute("stroke-dasharray"), "0.025 0.17");
+  assert.notEqual(arrow("own").getAttribute("stroke"), arrow("reply").getAttribute("stroke"));
+  assert.deepEqual([...arrowKey.children].map(item => item.textContent), ["Your best move", "Opponent reply"]);
+  showOpponent.click();
+  assert.ok(arrow("own"));
+  assert.equal(arrow("reply"), null);
+  showOpponent.click();
   showArrows.click();
   assert.equal(arrowVisible(), false);
   showArrows.click();
@@ -106,6 +119,8 @@ test("streams and caches estimates on both turns without clearing the previous e
   const game = new Chess();
   app.view.fen = game.move("e4").after;
   const opponent = app.process();
+  assert.equal(arrow("reply"), null);
+  assert.equal(arrowKey.hidden, true);
   assert.equal(chance.textContent, "69%");
   assert.match(chance.title, /Previous position/);
   assert.equal(chance.dataset.previous, "true");
@@ -116,10 +131,19 @@ test("streams and caches estimates on both turns without clearing the previous e
   assert.doesNotMatch(chance.title, /Previous position/);
   assert.equal(document.querySelector("#sf-compact-eval").textContent, "42%");
   assert.equal(board.querySelector("#sf-svg-layer"), null);
+  wait.click();
+  assert.ok(arrow("opponent"));
+  assert.equal(arrow("opponent").getAttribute("stroke-dasharray"), "0.23 0.16");
+  assert.match(arrowKey.textContent, /Opponent · updating/);
   jobs[2].resolve(info("e7e5", 80, 8));
   await opponent;
   t.mock.timers.tick(180);
   assert.equal(status.textContent, "Done");
+  assert.equal(arrow("opponent").getAttribute("stroke-dasharray"), "none");
+  assert.match(arrowKey.textContent, /Opponent prediction/);
+  app.view.flipped = true;
+  app.draw();
+  assert.equal(arrow("opponent").getAttribute("y1"), "6.5");
 
   app.view.fen = DEFAULT_POSITION;
   await app.process();
@@ -135,6 +159,7 @@ test("streams and caches estimates on both turns without clearing the previous e
   await canceled;
   assert.equal(status.dataset.state, "idle");
   assert.equal(chance.textContent, "—");
+  assert.equal(arrowVisible(), false);
 
   t.mock.method(console, "warn", () => {});
   choose("white");
@@ -157,7 +182,7 @@ test("saved settings retain preferences without activating a side on reload", as
     async set(value) { saved = value; },
   } } };
   await saveSettings({ mode: "white", depthVal: 30, finalArrowOnly: true, showArrows: false, showWinEstimate: true });
-  assert.deepEqual(await loadSettings(), { depthVal: 20, finalArrowOnly: true, showArrows: false, showWinEstimate: true });
+  assert.deepEqual(await loadSettings(), { depthVal: 20, finalArrowOnly: true, showArrows: false, showOpponentArrows: true, showWinEstimate: true });
 });
 
 test("converts model odds and mate scores to the selected side's perspective", () => {

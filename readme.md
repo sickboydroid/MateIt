@@ -2,7 +2,7 @@
 
 MateIt analyzes Chess.com positions using a bundled Stockfish engine. The engine runs locally in the extension and positions stay in your browser.
 
-![MateIt analysis preview showing a knight capturing Black’s queen on h4](screenshots/screenshot.png)
+![A violet arrow shows Nxh4 winning Black’s queen, and a dotted amber arrow shows Black’s expected Nf6 reply](screenshots/screenshot.png)
 
 *Black brought the queen out early. The knight made sure she left early, too.*
 
@@ -29,7 +29,16 @@ npm run build
 2. Once the board loads, select **White** or **Black** in the overlay. MateIt runs the configured search for your side and a short evaluation for the opponent's turn. Select **Off** to cancel analysis.
 3. The default search depth is **20**. On your turn, the first arrow can appear at depth **10**. A new candidate must hold up at two completed depths before it replaces the arrow. Stockfish’s final move takes over when the panel shows **Done**.
 4. The panel shows your side’s win estimate or a forced mate such as **Mate in 6**. Hover over the estimate to see the engine’s position score. MateIt dims the previous estimate until fresh data arrives.
-5. Use the settings icon to adjust depth, wait for full depth, hide board arrows, or show the engine score. MateIt remembers your preferences locally.
+5. Use the settings icon to adjust depth, wait for full depth, hide all arrows or just opponent predictions, or show the engine score. MateIt remembers your preferences locally.
+
+### Reading the arrows
+
+| Arrow | Meaning |
+| --- | --- |
+| Violet, dashed | Your current suggestion while Stockfish searches |
+| Violet, solid | Your best move from the completed search |
+| Amber, dashed or solid | Stockfish's prediction for the opponent's current turn. Dashed means the search is still running. |
+| Amber, dotted | The reply Stockfish expects if you play the suggested move |
 
 Use MateIt on analysis boards and against bots. Chess.com prohibits engine assistance during live games against human opponents.
 

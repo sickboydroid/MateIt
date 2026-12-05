@@ -7,8 +7,8 @@ function preferences(saved = {}) {
   if (Number.isInteger(saved?.depthVal)) {
     settings.depthVal = Math.max(1, Math.min(MAX_DEPTH, saved.depthVal));
   }
-  for (const key of ["finalArrowOnly", "showArrows", "showWinEstimate"]) {
-    if (typeof saved?.[key] === "boolean") settings[key] = saved[key];
+  for (const key of Object.keys(DEFAULT_SETTINGS)) {
+    if (typeof settings[key] === "boolean" && typeof saved?.[key] === "boolean") settings[key] = saved[key];
   }
   return settings;
 }

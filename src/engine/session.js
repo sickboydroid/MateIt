@@ -90,9 +90,9 @@ export class StockfishSession {
 
     const job = this.active;
     if (!job) return;
-    const done = line.match(/^bestmove\s+(\S+)/);
+    const done = line.match(/^bestmove\s+(\S+)(?:\s+ponder\s+(\S+))?/);
     if (done) {
-      this.finish(parseMove(done[1]));
+      this.finish(parseMove(done[1]), parseMove(done[2]));
       return;
     }
 
@@ -108,12 +108,14 @@ export class StockfishSession {
     this.port.postMessage({ type: "progress", id: job.id, result });
   }
 
-  finish(bestMove) {
+  finish(bestMove, ponder) {
     const job = this.active;
     clearTimeout(this.timer);
     this.active = null;
     if (!job.stopping) {
-      const result = { ...job.result, bestMove };
+      // A reply from the streamed line is relevant only if that line starts with the final move.
+      const reply = bestMove ? (ponder || (job.result?.bestMove === bestMove ? job.result.reply : null)) : null;
+      const result = { ...job.result, bestMove, reply };
       this.port.postMessage({ type: "result", id: job.id, result });
     }
     this.advance();

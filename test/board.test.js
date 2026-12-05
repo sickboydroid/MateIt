@@ -125,7 +125,7 @@ test("tracks late board creation, replacement, flipping and removal on one page"
     renderPieces(first, new Chess());
     assert.equal((await observe(() => root.append(first))).fen, DEFAULT_POSITION);
 
-    Visuals.drawArrow(first, "e2e4", false);
+    Visuals.drawArrows(first, [{ move: "e2e4", kind: "own" }], false);
     await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
     assert.equal(updates, 2, "MateIt's own arrow does not schedule another read");
     assert.equal(first.querySelector("line").getAttribute("y1"), "6.5");

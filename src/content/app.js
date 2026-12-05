@@ -36,9 +36,17 @@ export class AnalysisApp {
   }
 
   draw() {
-    const { showArrows, finalArrowOnly } = this.settings;
-    const visible = showArrows && (!finalArrowOnly || this.analysisState === "ready");
-    Visuals.drawArrow(this.view.board, visible ? this.bestMove : null, this.view.flipped);
+    const { showArrows, showOpponentArrows, finalArrowOnly } = this.settings;
+    const preview = this.analysisState === "search";
+    const arrows = [];
+    if (this.view.board && showArrows && this.bestMove && (!finalArrowOnly || !preview)) {
+      if (this.arrowSide === "own" || showOpponentArrows) {
+        arrows.push({ move: this.bestMove, kind: this.arrowSide, preview });
+      }
+      if (showOpponentArrows && this.replyMove) arrows.push({ move: this.replyMove, kind: "reply" });
+    }
+    Visuals.drawArrows(this.view.board, arrows, this.view.flipped);
+    this.ui.showArrows(arrows);
   }
 
   async process() {
@@ -47,8 +55,9 @@ export class AnalysisApp {
     const request = ++this.request;
     this.engine.cancel();
     this.bestMove = null;
+    this.replyMove = null;
     this.analysisState = "idle";
-    Visuals.clear();
+    this.draw();
     if (!board || mode === "off") {
       this.reading = null;
       this.ui.showAnalysis({ state: "idle" });
@@ -58,11 +67,12 @@ export class AnalysisApp {
     const turn = fen?.split(" ")[1];
     const side = mode === "white" ? "w" : "b";
     const ownTurn = turn === side;
+    this.arrowSide = ownTurn ? "own" : "opponent";
     const limit = ownTurn
       ? { type: "depth", value: depthVal }
       : { type: "depth", value: Math.min(depthVal, QUICK_DEPTH), movetime: QUICK_TIME };
 
-    const previewDepth = Math.ceil(depthVal / 2);
+    const previewDepth = Math.ceil(limit.value / 2);
     let challenger;
     const render = (state, result) => {
       if (result?.score && (this.reading?.fen !== fen || result.depth >= this.reading.result.depth)) {
@@ -70,11 +80,13 @@ export class AnalysisApp {
       }
       const evaluation = summarizeEvaluation(this.reading?.result, this.reading?.turn, side);
       const previousMove = this.bestMove;
+      const previousReply = this.replyMove;
       const previousState = this.analysisState;
       this.analysisState = state;
       if (state !== "search") {
-        this.bestMove = state === "ready" && ownTurn ? result?.bestMove : null;
-      } else if (ownTurn && result?.bestMove && result.depth >= previewDepth) {
+        this.bestMove = state === "ready" ? result?.bestMove : null;
+        this.replyMove = ownTurn && this.bestMove ? result?.reply : null;
+      } else if (result?.bestMove && result.depth >= previewDepth) {
         const { bestMove, depth } = result;
         if (!this.bestMove || (challenger?.move === bestMove && depth > challenger.depth)) {
           this.bestMove = bestMove;
@@ -85,7 +97,7 @@ export class AnalysisApp {
           challenger = { move: bestMove, depth };
         }
       }
-      if (this.bestMove !== previousMove || state !== previousState) this.draw();
+      if (this.bestMove !== previousMove || this.replyMove !== previousReply || state !== previousState) this.draw();
       this.ui.showAnalysis({
         state, result, evaluation, mode,
         previous: Boolean(evaluation && this.reading.fen !== fen),

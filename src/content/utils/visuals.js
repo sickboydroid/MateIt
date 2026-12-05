@@ -1,68 +1,87 @@
-import { CONFIG } from "../config.js";
+import { ARROW_COLORS } from "../config.js";
+
+const SVG = "http://www.w3.org/2000/svg";
+const MOVE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+
+function svgElement(name, attributes) {
+  const element = document.createElementNS(SVG, name);
+  for (const [attribute, value] of Object.entries(attributes)) {
+    element.setAttribute(attribute, value);
+  }
+  return element;
+}
+
+function coords(square, flipped) {
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]) - 1;
+  return flipped ? [7.5 - file, rank + 0.5] : [file + 0.5, 7.5 - rank];
+}
+
+export function arrowLabel({ kind, preview }) {
+  if (kind === "reply") return "Opponent reply";
+  if (kind === "opponent") return preview ? "Opponent · updating" : "Opponent prediction";
+  return preview ? "Your move · updating" : "Your best move";
+}
 
 export const Visuals = {
-  getCoords: (sq, flipped) => {
-    const file = sq.charCodeAt(0) - 97; // 'a' -> 0
-    const rank = parseInt(sq[1]) - 1; // '1' -> 0
+  drawArrows(board, arrows, flipped) {
+    document.getElementById("sf-svg-layer")?.remove();
+    if (!board) return;
 
-    // In SVG, (0,0) is top-left.
-    return flipped
-      ? { x: 7 - file, y: rank } // Black bottom: a1 is (7,0)
-      : { x: file, y: 7 - rank }; // White bottom: a1 is (0,7)
-  },
+    const visible = arrows.filter(({ move }) => MOVE.test(move));
+    if (!visible.length) return;
 
-  /** Clears existing arrows/annotations. */
-  clear: () => {
-    const svg = document.getElementById("sf-svg-layer");
-    svg?.remove();
-  },
+    const svg = svgElement("svg", {
+      id: "sf-svg-layer",
+      viewBox: "0 0 8 8",
+      preserveAspectRatio: "none",
+      role: "img",
+      "aria-label": visible.map(arrow => {
+        const { move } = arrow;
+        const promotion = move[4] ? ` promotes to ${{ q: "queen", r: "rook", b: "bishop", n: "knight" }[move[4]]}` : "";
+        return `${arrowLabel(arrow)} · ${move.slice(0, 2)} to ${move.slice(2, 4)}${promotion}`;
+      }).join(". "),
+    });
+    const defs = svgElement("defs", {});
+    svg.append(defs);
 
-  /** Draws an arrow on the board from a move string (e.g., "e2e4"). */
-  drawArrow: (board, moveStr, flipped) => {
-    Visuals.clear();
-    if (!board || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(moveStr || "")) return;
+    // Draw the expected reply underneath the main suggestion on intersecting paths.
+    for (const { move, kind, preview = false } of visible.reverse()) {
+      const reply = kind === "reply";
+      const color = kind === "own" ? ARROW_COLORS.own : ARROW_COLORS.opponent;
+      const width = reply ? 0.10 : 0.16;
+      const dash = reply ? "0.025 0.17" : preview ? "0.23 0.16" : "none";
+      const headId = `sf-arrow-head-${kind}`;
+      const arrow = svgElement("g", { "data-kind": kind, "data-preview": preview });
+      const marker = svgElement("marker", {
+        id: headId,
+        viewBox: "0 0 10 10",
+        markerUnits: "userSpaceOnUse",
+        markerWidth: reply ? 0.30 : 0.45,
+        markerHeight: reply ? 0.30 : 0.45,
+        refX: "9",
+        refY: "5",
+        orient: "auto",
+      });
+      marker.append(svgElement("path", {
+        d: "M1 1.5 9 5 1 8.5Z",
+        fill: reply || preview ? "#221a2e" : color,
+        stroke: reply || preview ? color : "#221a2e",
+        "stroke-linejoin": "round",
+        "stroke-width": 1.1,
+      }));
+      defs.append(marker);
 
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.id = "sf-svg-layer";
-    svg.setAttribute("viewBox", "0 0 8 8");
-    svg.setAttribute("preserveAspectRatio", "none");
+      const [x1, y1] = coords(move.slice(0, 2), flipped);
+      const [x2, y2] = coords(move.slice(2, 4), flipped);
+      const line = { x1, y1, x2, y2, "stroke-dasharray": dash, "stroke-linecap": "round" };
+      arrow.append(
+        svgElement("line", { ...line, stroke: "#221a2e", "stroke-width": width + 0.07, opacity: 0.85 }),
+        svgElement("line", { ...line, class: "sf-arrow-line", stroke: color, "stroke-width": width, "marker-end": `url(#${headId})` }),
+      );
+      svg.append(arrow);
+    }
 
-    const start = Visuals.getCoords(moveStr.substring(0, 2), flipped);
-    const end = Visuals.getCoords(moveStr.substring(2, 4), flipped);
-
-    // Define Arrowhead Marker
-    const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
-    const marker = document.createElementNS(
-      "http://www.w3.org/2000/svg",
-      "marker"
-    );
-    marker.setAttribute("id", "sf-arrow-head");
-    marker.setAttribute("markerWidth", "3");
-    marker.setAttribute("markerHeight", "3");
-    marker.setAttribute("refX", "1.5");
-    marker.setAttribute("refY", "1.5");
-    marker.setAttribute("orient", "auto");
-
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", "M0,0 L0,3 L3,1.5 z");
-    path.setAttribute("fill", CONFIG.ARROW_COLOR);
-    marker.appendChild(path);
-    defs.appendChild(marker);
-    svg.appendChild(defs);
-
-    // Draw Line
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    line.setAttribute("x1", start.x + 0.5);
-    line.setAttribute("y1", start.y + 0.5);
-    line.setAttribute("x2", end.x + 0.5);
-    line.setAttribute("y2", end.y + 0.5);
-    line.setAttribute("stroke", CONFIG.ARROW_COLOR);
-    line.setAttribute("stroke-width", "0.15");
-    line.setAttribute("opacity", CONFIG.ARROW_OPACITY);
-    line.setAttribute("marker-end", "url(#sf-arrow-head)");
-    line.setAttribute("stroke-linecap", "round");
-
-    svg.appendChild(line);
-    board.appendChild(svg);
+    board.append(svg);
   },
 };
