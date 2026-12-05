@@ -1,6 +1,6 @@
 {
   "name": "mateit",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Local Stockfish analysis for Chess.com boards.",
   "main": "config.js",
   "scripts": {

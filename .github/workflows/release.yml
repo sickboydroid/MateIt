@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -19,14 +20,18 @@ jobs:
         with:
           node-version: '24'
       - name: Check the release version
+        id: version
         run: |
-          node --input-type=commonjs -e '
+          node --input-type=commonjs <<'NODE'
+            const { appendFileSync } = require("node:fs");
             const version = require("./package.json").version;
+            const tag = "v" + version;
             if (require("./src/manifest.json").version !== version ||
-                process.env.GITHUB_REF_NAME !== "v" + version) {
+                (process.env.GITHUB_EVENT_NAME === "push" && process.env.GITHUB_REF_NAME !== tag)) {
               throw new Error("Tag, package, and extension versions must match");
             }
-          '
+            appendFileSync(process.env.GITHUB_OUTPUT, `tag=${tag}\n`);
+          NODE
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -36,4 +41,10 @@ jobs:
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" MateIt.zip --verify-tag --generate-notes
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            gh release create "$RELEASE_TAG" MateIt.zip --target "$GITHUB_SHA" --generate-notes
+          else
+            gh release create "$RELEASE_TAG" MateIt.zip --verify-tag --generate-notes
+          fi
