@@ -2,36 +2,34 @@
 
 MateIt analyzes Chess.com positions using a bundled Stockfish engine. The engine runs locally in the extension and positions stay in your browser.
 
-![Screenshot](screenshots/screenshot.png)
+![MateIt analysis preview showing a knight capturing Black’s queen on h4](screenshots/screenshot.png)
+
+*Black brought the queen out early. The knight made sure she left early, too.*
 
 ## ⚙️ Installation
 
-Install MateIt in Chrome 116 or later, or a compatible Chromium browser, using Developer Mode.
+1. [Download MateIt.zip](https://github.com/sickboydroid/MateIt/releases/latest/download/MateIt.zip) and extract it.
+2. In Chrome 116+ or a compatible Chromium browser, open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and choose the extracted folder containing `manifest.json`. Open a Chess.com board to see the panel.
 
-### Method 1: Pre-packaged
-1. [Download the latest release](https://github.com/sickboydroid/MateIt/releases/latest/download/MateIt.zip) of the repository and extract the zip.
-2. Open Chrome and type `chrome://extensions` in the address bar.
-3. Flip the **Developer mode** switch in the top right corner.
-4. Click **Load unpacked**.
-5. Select the folder where you saved the extracted files.
-6. Open a board on Chess.com. The panel appears when the board loads, including when you open another board without leaving the page.
+For updates, extract the new files over the existing folder, click **Reload** on the MateIt extension card, and refresh any open Chess.com tabs.
 
-When updating an unpacked installation, replace the extension files, reload the extension on `chrome://extensions`, and reopen any already-open Chess.com tabs once.
+### Build from source
 
-### Method 2: From Source
-You can also build from the latest source code by running:
+Run the following commands, then select `dist/` in **Load unpacked**.
+
 ```bash
 npm ci
 npm run build
 ```
-This will create a `dist` folder containing the extension. Then install the extension as explained above and you are done.
 
 ## 🚀 Usage
 
 1. Open the toolbar popup. If you're already on Chess.com, it prompts you to start a bot game or open an analysis board. On other sites it offers an **Open Chess.com** button.
 2. Once the board loads, select **White** or **Black** in the overlay. MateIt runs the configured search for your side and a short evaluation for the opponent's turn. Select **Off** to cancel analysis.
-3. MateIt searches to depth **15** by default. The **Search settings** icon opens the depth control, which accepts values from **1 to 20**. On your turn the panel can show a candidate move while the search is still running.
-4. The win estimate uses the side you selected. MateIt dims the previous estimate until fresh data arrives. Hover over the estimate to see its position score. A positive score favors your side, and `+M3` means your side can force mate in three moves. The win estimate is a heuristic derived from that score.
+3. The default search depth is **20**. On your turn, the first arrow can appear at depth **10**. A new candidate must hold up at two completed depths before it replaces the arrow. Stockfish’s final move takes over when the panel shows **Done**.
+4. The panel shows your side’s win estimate or a forced mate such as **Mate in 6**. Hover over the estimate to see the engine’s position score. MateIt dims the previous estimate until fresh data arrives.
+5. Use the settings icon to adjust depth, wait for full depth, hide board arrows, or show the engine score. MateIt remembers your preferences locally.
 
 Use MateIt on analysis boards and against bots. Chess.com prohibits engine assistance during live games against human opponents.
 

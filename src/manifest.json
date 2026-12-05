@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MateIt",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "action": {
     "default_title": "MateIt",
     "default_popup": "src/popup/popup.html",
@@ -22,7 +22,8 @@
   ],
   "minimum_chrome_version": "116",
   "permissions": [
-    "offscreen"
+    "offscreen",
+    "storage"
   ],
   "host_permissions": [
     "*://*.chess.com/*"

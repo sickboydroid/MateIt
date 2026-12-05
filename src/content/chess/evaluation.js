@@ -7,7 +7,8 @@ export function summarizeEvaluation(result, turn, side) {
 
   if (type === "mate") {
     const winning = value === 0 ? !sameSide : signed > 0;
-    return { score: `${winning ? "+" : "−"}M${Math.abs(value)}`, chance: winning ? 100 : 0, modeled: true };
+    const moves = Math.abs(value);
+    return { score: `${winning ? "+" : "−"}M${moves}`, chance: winning ? 100 : 0, modeled: true, mate: { moves, winning } };
   }
 
   const score = `${signed > 0 ? "+" : ""}${(signed / 100).toFixed(2)}`;

@@ -1,4 +1,5 @@
 import { AnalysisApp } from "./app.js";
+import { loadSettings } from "./services/settings.js";
 import "./styles.css";
 
-new AnalysisApp();
+loadSettings().then((settings) => new AnalysisApp(settings));

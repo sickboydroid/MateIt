@@ -3,6 +3,7 @@ import { BoardObserver } from "./chess/board.js";
 import { summarizeEvaluation } from "./chess/evaluation.js";
 import { AnalysisPanel } from "./ui/panel.js";
 import { LocalEngineService } from "./services/engine.js";
+import { saveSettings } from "./services/settings.js";
 import { Visuals } from "./utils/visuals.js";
 
 const CACHE_SIZE = 96;
@@ -10,10 +11,14 @@ const QUICK_DEPTH = 8;
 const QUICK_TIME = 120;
 
 export class AnalysisApp {
-  constructor() {
-    this.settings = { ...DEFAULT_SETTINGS };
+  constructor(preferences = {}) {
+    this.settings = { ...DEFAULT_SETTINGS, ...preferences, mode: "off" };
     this.engine = new LocalEngineService();
-    this.ui = new AnalysisPanel(this.settings, () => this.process());
+    this.ui = new AnalysisPanel(this.settings, (key) => {
+      if (key !== "mode") saveSettings(this.settings);
+      if (key === "mode" || key === "depthVal") this.process();
+      else if (key !== "showWinEstimate") this.draw();
+    });
     this.view = {};
     this.cache = new Map();
     this.request = 0;
@@ -31,7 +36,9 @@ export class AnalysisApp {
   }
 
   draw() {
-    Visuals.drawArrow(this.view.board, this.bestMove, this.view.flipped);
+    const { showArrows, finalArrowOnly } = this.settings;
+    const visible = showArrows && (!finalArrowOnly || this.analysisState === "ready");
+    Visuals.drawArrow(this.view.board, visible ? this.bestMove : null, this.view.flipped);
   }
 
   async process() {
@@ -40,6 +47,7 @@ export class AnalysisApp {
     const request = ++this.request;
     this.engine.cancel();
     this.bestMove = null;
+    this.analysisState = "idle";
     Visuals.clear();
     if (!board || mode === "off") {
       this.reading = null;
@@ -54,18 +62,32 @@ export class AnalysisApp {
       ? { type: "depth", value: depthVal }
       : { type: "depth", value: Math.min(depthVal, QUICK_DEPTH), movetime: QUICK_TIME };
 
+    const previewDepth = Math.ceil(depthVal / 2);
+    let challenger;
     const render = (state, result) => {
       if (result?.score && (this.reading?.fen !== fen || result.depth >= this.reading.result.depth)) {
         this.reading = { fen, turn, result };
       }
       const evaluation = summarizeEvaluation(this.reading?.result, this.reading?.turn, side);
-      const bestMove = ownTurn && result && (state === "ready" || result.depth >= 4) ? result.bestMove : null;
-      if (bestMove !== this.bestMove) {
-        this.bestMove = bestMove;
-        this.draw();
+      const previousMove = this.bestMove;
+      const previousState = this.analysisState;
+      this.analysisState = state;
+      if (state !== "search") {
+        this.bestMove = state === "ready" && ownTurn ? result?.bestMove : null;
+      } else if (ownTurn && result?.bestMove && result.depth >= previewDepth) {
+        const { bestMove, depth } = result;
+        if (!this.bestMove || (challenger?.move === bestMove && depth > challenger.depth)) {
+          this.bestMove = bestMove;
+          challenger = null;
+        } else if (bestMove === this.bestMove) {
+          challenger = null;
+        } else if (challenger?.move !== bestMove) {
+          challenger = { move: bestMove, depth };
+        }
       }
+      if (this.bestMove !== previousMove || state !== previousState) this.draw();
       this.ui.showAnalysis({
-        state, result, bestMove, evaluation, mode,
+        state, result, evaluation, mode,
         previous: Boolean(evaluation && this.reading.fen !== fen),
       });
     };
