@@ -1,7 +1,8 @@
 import { ARROW_COLORS } from "../config.js";
 
 const SVG = "http://www.w3.org/2000/svg";
-const MOVE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+const MOVE = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/;
+const PROMOTIONS = { q: "queen", r: "rook", b: "bishop", n: "knight" };
 
 function svgElement(name, attributes) {
   const element = document.createElementNS(SVG, name);
@@ -17,71 +18,58 @@ function coords(square, flipped) {
   return flipped ? [7.5 - file, rank + 0.5] : [file + 0.5, 7.5 - rank];
 }
 
-export function arrowLabel({ kind, preview }) {
-  if (kind === "reply") return "Opponent reply";
-  if (kind === "opponent") return preview ? "Opponent · updating" : "Opponent prediction";
-  return preview ? "Your move · updating" : "Your best move";
-}
-
 export const Visuals = {
-  drawArrows(board, arrows, flipped) {
+  drawArrow(board, arrow, flipped) {
     document.getElementById("sf-svg-layer")?.remove();
-    if (!board) return;
+    if (!board || !arrow) return;
 
-    const visible = arrows.filter(({ move }) => MOVE.test(move));
-    if (!visible.length) return;
+    const { move, kind, preview = false } = arrow;
+    const match = MOVE.exec(move);
+    if (!match) return;
+    const [, from, to, promotion] = match;
+    const own = kind === "own";
+    const color = ARROW_COLORS[kind];
+    const label = own ? (preview ? "Suggested move" : "Best move") : "Opponent prediction";
+    const promoted = promotion ? `, promotes to ${PROMOTIONS[promotion]}` : "";
 
     const svg = svgElement("svg", {
       id: "sf-svg-layer",
       viewBox: "0 0 8 8",
       preserveAspectRatio: "none",
       role: "img",
-      "aria-label": visible.map(arrow => {
-        const { move } = arrow;
-        const promotion = move[4] ? ` promotes to ${{ q: "queen", r: "rook", b: "bishop", n: "knight" }[move[4]]}` : "";
-        return `${arrowLabel(arrow)} · ${move.slice(0, 2)} to ${move.slice(2, 4)}${promotion}`;
-      }).join(". "),
+      "aria-label": `${label}, ${from} to ${to}${promoted}`,
     });
     const defs = svgElement("defs", {});
-    svg.append(defs);
+    const head = svgElement("marker", {
+      id: "sf-arrow-head",
+      viewBox: "0 0 4 4",
+      markerWidth: own ? 0.38 : 0.29,
+      markerHeight: own ? 0.38 : 0.29,
+      markerUnits: "userSpaceOnUse",
+      refX: "2",
+      refY: "2",
+      orient: "auto",
+    });
+    head.append(svgElement("path", { d: "M0 0 L4 2 L0 4 Z", fill: color }));
+    defs.append(head);
 
-    // Draw the expected reply underneath the main suggestion on intersecting paths.
-    for (const { move, kind, preview = false } of visible.reverse()) {
-      const reply = kind === "reply";
-      const color = kind === "own" ? ARROW_COLORS.own : ARROW_COLORS.opponent;
-      const width = reply ? 0.10 : 0.16;
-      const dash = reply ? "0.025 0.17" : preview ? "0.23 0.16" : "none";
-      const headId = `sf-arrow-head-${kind}`;
-      const arrow = svgElement("g", { "data-kind": kind, "data-preview": preview });
-      const marker = svgElement("marker", {
-        id: headId,
-        viewBox: "0 0 10 10",
-        markerUnits: "userSpaceOnUse",
-        markerWidth: reply ? 0.30 : 0.45,
-        markerHeight: reply ? 0.30 : 0.45,
-        refX: "9",
-        refY: "5",
-        orient: "auto",
-      });
-      marker.append(svgElement("path", {
-        d: "M1 1.5 9 5 1 8.5Z",
-        fill: reply || preview ? "#221a2e" : color,
-        stroke: reply || preview ? color : "#221a2e",
-        "stroke-linejoin": "round",
-        "stroke-width": 1.1,
-      }));
-      defs.append(marker);
-
-      const [x1, y1] = coords(move.slice(0, 2), flipped);
-      const [x2, y2] = coords(move.slice(2, 4), flipped);
-      const line = { x1, y1, x2, y2, "stroke-dasharray": dash, "stroke-linecap": "round" };
-      arrow.append(
-        svgElement("line", { ...line, stroke: "#221a2e", "stroke-width": width + 0.07, opacity: 0.85 }),
-        svgElement("line", { ...line, class: "sf-arrow-line", stroke: color, "stroke-width": width, "marker-end": `url(#${headId})` }),
-      );
-      svg.append(arrow);
-    }
-
+    // Apply transparency to the shaft and tip together so the join stays even.
+    const shape = svgElement("g", {
+      "data-kind": kind,
+      "data-preview": preview,
+      opacity: own ? (preview ? 0.62 : 0.84) : (preview ? 0.32 : 0.44),
+    });
+    const [x1, y1] = coords(from, flipped);
+    const [x2, y2] = coords(to, flipped);
+    shape.append(svgElement("line", {
+      x1, y1, x2, y2,
+      class: "sf-arrow-line",
+      stroke: color,
+      "stroke-width": own ? 0.15 : 0.10,
+      "stroke-linecap": "round",
+      "marker-end": "url(#sf-arrow-head)",
+    }));
+    svg.append(defs, shape);
     board.append(svg);
   },
 };

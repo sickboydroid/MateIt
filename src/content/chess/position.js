@@ -1,15 +1,16 @@
-import { Chess, DEFAULT_POSITION } from "chess.js";
+import { Chess, DEFAULT_POSITION, validateFen } from "chess.js";
 
 export const BOARD_SELECTOR = "wc-chess-board, chess-board";
 export const LIST_SELECTOR = "wc-move-list, wc-simple-move-list, wc-vertical-move-list";
 const MOVE_SELECTOR = "[data-node], .node";
 const START_PLACEMENT = placementOf(DEFAULT_POSITION);
+const FILES = "abcdefgh";
 
 function placementOf(fen) {
   return fen.split(" ", 1)[0];
 }
 
-function boardPlacement(board) {
+function readBoard(board) {
   const squares = new Map();
   for (const piece of board.querySelectorAll(".piece")) {
     const classes = [...piece.classList];
@@ -24,11 +25,31 @@ function boardPlacement(board) {
   if (pieces.filter((piece) => piece === "K").length !== 1 ||
       pieces.filter((piece) => piece === "k").length !== 1) return null;
 
-  return Array.from({ length: 8 }, (_, row) =>
+  const layout = Array.from({ length: 8 }, (_, row) =>
     Array.from({ length: 8 }, (_, file) => squares.get(`${file + 1}${8 - row}`) || "1")
       .join("")
       .replace(/1+/g, (empty) => String(empty.length))
   ).join("/");
+  return { layout, squares };
+}
+
+function readLastMove(board, squares) {
+  // Focus Mode removes the timeline, but Chess.com still marks the last move.
+  const marked = [...board.querySelectorAll('.highlight[data-test-type="highlight"]')]
+    .map((node) => [...node.classList].find((token) => /^square-[1-8]{2}$/.test(token))?.slice(-2));
+  if (marked.length !== 2 || marked.some((square) => !square)) return null;
+  const from = marked.find((square) => !squares.has(square));
+  const to = marked.find((square) => squares.has(square));
+  if (!from || !to) return null;
+
+  const piece = squares.get(to);
+  const turn = piece === piece.toUpperCase() ? "b" : "w";
+  const file = FILES[Number(to[0]) - 1];
+  const doublePawnPush = from[0] === to[0] &&
+    ((piece === "P" && from[1] === "2" && to[1] === "4") ||
+     (piece === "p" && from[1] === "7" && to[1] === "5"));
+  const enPassant = doublePawnPush ? file + (turn === "b" ? "3" : "6") : "-";
+  return { turn, enPassant };
 }
 
 function notation(node) {
@@ -83,19 +104,21 @@ export class PositionReader {
   }
 
   read(board, list) {
-    const layout = boardPlacement(board);
+    const position = readBoard(board);
+    const layout = position?.layout;
     const exposedFen = board.getAttribute("data-fen") || board.getAttribute("fen") || "";
     const moves = readLine(list);
-    const key = JSON.stringify([layout, exposedFen, moves]);
+    const lastMove = !moves.length && position ? readLastMove(board, position.squares) : null;
+    const key = JSON.stringify([layout, exposedFen, moves, lastMove]);
     if (key === this.key) return this.fen;
     this.key = key;
 
-    this.fen = this.resolve(layout, exposedFen, moves);
+    this.fen = this.resolve(layout, exposedFen, moves, lastMove);
     if (this.fen) this.previous = this.fen;
     return this.fen;
   }
 
-  resolve(layout, exposedFen, moves) {
+  resolve(layout, exposedFen, moves, lastMove) {
     if (exposedFen && (!layout || placementOf(exposedFen) === layout)) {
       try {
         return new Chess(exposedFen).fen();
@@ -106,34 +129,43 @@ export class PositionReader {
     if (!layout) return null;
 
     // Replay only the changed suffix. Keep the earlier positions for navigation.
-    let common = 0;
-    while (common < moves.length && moves[common] === this.moves[common]) common++;
-    while (this.moves.length > common) {
-      this.game.undo();
-      this.moves.pop();
-      this.positions.pop();
-    }
-    for (const move of moves.slice(common)) {
-      try {
-        const played = this.game.move(move);
-        this.moves.push(move);
-        this.positions.push(played.after);
-      } catch {
-        break;
+    // Keep the last known line when the page temporarily unmounts its move list.
+    if (moves.length) {
+      let common = 0;
+      while (common < moves.length && moves[common] === this.moves[common]) common++;
+      while (this.moves.length > common) {
+        this.game.undo();
+        this.moves.pop();
+        this.positions.pop();
       }
+      for (const move of moves.slice(common)) {
+        try {
+          const played = this.game.move(move);
+          this.moves.push(move);
+          this.positions.push(played.after);
+        } catch {
+          break;
+        }
+      }
+      const listed = this.positions.at(-1);
+      if (this.moves.length === moves.length && placementOf(listed) === layout) return listed;
     }
 
-    const listed = this.positions.at(-1);
-    if (moves.length && this.moves.length === moves.length && placementOf(listed) === layout) return listed;
-    if (placementOf(this.previous) === layout) return this.previous;
+    const matches = (fen) => placementOf(fen) === layout && (!lastMove || fen.split(" ")[1] === lastMove.turn);
+    if (matches(this.previous)) return this.previous;
 
-    const known = this.positions.findLast((fen) => placementOf(fen) === layout);
+    const known = this.positions.findLast(matches);
     if (known && layout !== START_PLACEMENT) return known;
 
     // A board can update without a move list. Only accept an unambiguous legal move.
     const next = new Chess(this.previous).moves({ verbose: true })
-      .filter((move) => placementOf(move.after) === layout);
+      .filter((move) => matches(move.after));
     if (next.length === 1) return next[0].after;
-    return layout === START_PLACEMENT ? DEFAULT_POSITION : null;
+    if (layout === START_PLACEMENT) return DEFAULT_POSITION;
+    if (!lastMove) return null;
+
+    // A position opened midgame has no reliable castling history until the list returns.
+    const fallback = `${layout} ${lastMove.turn} - ${lastMove.enPassant} 0 1`;
+    return validateFen(fallback).ok ? new Chess(fallback).fen() : null;
   }
 }

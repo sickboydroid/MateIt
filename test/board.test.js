@@ -21,6 +21,15 @@ function gameWith(...moves) {
   return game;
 }
 
+function markLastMove(board, move) {
+  for (const square of [move.to, move.from]) {
+    const marker = board.ownerDocument.createElement("div");
+    marker.className = `highlight square-${square.charCodeAt(0) - 96}${square[1]}`;
+    marker.setAttribute("data-test-type", "highlight");
+    board.append(marker);
+  }
+}
+
 test("reads the current Chess.com analysis list, including a rewind and figurines", () => {
   const { document } = new JSDOM(`<wc-chess-board></wc-chess-board>
     <wc-move-list>
@@ -96,6 +105,36 @@ test("honors a published FEN and preserves turn and castling rights", () => {
   assert.equal(new PositionReader().read(board, null), fen);
 });
 
+test("recovers a focused board from the last move before the timeline loads", () => {
+  const { document } = new JSDOM("<wc-chess-board></wc-chess-board><wc-move-list></wc-move-list>").window;
+  const board = document.querySelector("wc-chess-board");
+  const list = document.querySelector("wc-move-list");
+  const position = new PositionReader();
+  const game = gameWith("e4", "a6", "e5", "d5");
+  renderPieces(board, game);
+  markLastMove(board, game.history({ verbose: true }).at(-1));
+  assert.equal(position.read(board, null), `${game.fen().split(" ")[0]} w - d6 0 1`);
+
+  for (const san of game.history()) {
+    const node = document.createElement("span");
+    node.className = "node";
+    node.textContent = san;
+    list.append(node);
+  }
+  assert.equal(position.read(board, list), game.fen());
+
+  const capture = game.move("exd6");
+  list.remove();
+  renderPieces(board, game);
+  markLastMove(board, capture);
+  assert.equal(position.read(board, null), game.fen());
+
+  game.undo();
+  game.undo();
+  renderPieces(board, game);
+  assert.equal(position.read(board, null), game.fen());
+});
+
 test("tracks late board creation, replacement, flipping and removal on one page", async () => {
   const { window } = new JSDOM("<main></main>", { pretendToBeVisual: true });
   const { document } = window;
@@ -125,7 +164,7 @@ test("tracks late board creation, replacement, flipping and removal on one page"
     renderPieces(first, new Chess());
     assert.equal((await observe(() => root.append(first))).fen, DEFAULT_POSITION);
 
-    Visuals.drawArrows(first, [{ move: "e2e4", kind: "own" }], false);
+    Visuals.drawArrow(first, { move: "e2e4", kind: "own" }, false);
     await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
     assert.equal(updates, 2, "MateIt's own arrow does not schedule another read");
     assert.equal(first.querySelector("line").getAttribute("y1"), "6.5");

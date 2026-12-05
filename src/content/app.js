@@ -38,15 +38,10 @@ export class AnalysisApp {
   draw() {
     const { showArrows, showOpponentArrows, finalArrowOnly } = this.settings;
     const preview = this.analysisState === "search";
-    const arrows = [];
-    if (this.view.board && showArrows && this.bestMove && (!finalArrowOnly || !preview)) {
-      if (this.arrowSide === "own" || showOpponentArrows) {
-        arrows.push({ move: this.bestMove, kind: this.arrowSide, preview });
-      }
-      if (showOpponentArrows && this.replyMove) arrows.push({ move: this.replyMove, kind: "reply" });
-    }
-    Visuals.drawArrows(this.view.board, arrows, this.view.flipped);
-    this.ui.showArrows(arrows);
+    const visible = showArrows && this.bestMove && (!finalArrowOnly || !preview) &&
+      (this.arrowSide === "own" || showOpponentArrows);
+    const arrow = visible ? { move: this.bestMove, kind: this.arrowSide, preview } : null;
+    Visuals.drawArrow(this.view.board, arrow, this.view.flipped);
   }
 
   async process() {
@@ -55,7 +50,6 @@ export class AnalysisApp {
     const request = ++this.request;
     this.engine.cancel();
     this.bestMove = null;
-    this.replyMove = null;
     this.analysisState = "idle";
     this.draw();
     if (!board || mode === "off") {
@@ -80,12 +74,10 @@ export class AnalysisApp {
       }
       const evaluation = summarizeEvaluation(this.reading?.result, this.reading?.turn, side);
       const previousMove = this.bestMove;
-      const previousReply = this.replyMove;
       const previousState = this.analysisState;
       this.analysisState = state;
       if (state !== "search") {
         this.bestMove = state === "ready" ? result?.bestMove : null;
-        this.replyMove = ownTurn && this.bestMove ? result?.reply : null;
       } else if (result?.bestMove && result.depth >= previewDepth) {
         const { bestMove, depth } = result;
         if (!this.bestMove || (challenger?.move === bestMove && depth > challenger.depth)) {
@@ -97,7 +89,7 @@ export class AnalysisApp {
           challenger = { move: bestMove, depth };
         }
       }
-      if (this.bestMove !== previousMove || this.replyMove !== previousReply || state !== previousState) this.draw();
+      if (this.bestMove !== previousMove || state !== previousState) this.draw();
       this.ui.showAnalysis({
         state, result, evaluation, mode,
         previous: Boolean(evaluation && this.reading.fen !== fen),

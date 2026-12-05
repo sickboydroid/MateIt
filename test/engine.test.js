@@ -121,18 +121,16 @@ test("a canceled UCI search drains before the warm worker takes the newest posit
   assert.deepEqual(messages.map(({ type, id, result }) => [type, id, result.bestMove]), [
     ["progress", 1, "c2c4"], ["progress", 3, "e2e4"], ["result", 3, "e2e4"],
   ]);
-  assert.equal(messages[1].result.reply, "e7e5");
-  assert.equal(messages[2].result.reply, "c7c5");
+  assert.deepEqual(messages[2].result, {
+    bestMove: "e2e4", score: { type: "cp", value: 30 }, depth: 8, elapsed: 41, wdl: null,
+  });
   receive(4);
   emit("info depth 0 score mate 0");
   assert.deepEqual(messages.at(-1), { type: "result", id: 4, result: {
-    bestMove: null, reply: null, score: { type: "mate", value: 0 }, depth: 0, elapsed: 0, wdl: null,
+    bestMove: null, score: { type: "mate", value: 0 }, depth: 0, elapsed: 0, wdl: null,
   } });
   receive(5);
   emit("info depth 8 score cp 30 pv d2d4 d7d5\nbestmove e2e4");
-  assert.equal(messages.at(-1).result.reply, null);
-  receive(6);
-  emit("info depth 8 score cp 30 pv e2e4 e7e5\nbestmove e2e4");
-  assert.equal(messages.at(-1).result.reply, "e7e5");
+  assert.equal(messages.at(-1).result.bestMove, "e2e4");
   assert.equal(workers, 1);
 });

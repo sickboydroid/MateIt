@@ -1,5 +1,4 @@
-import { ARROW_COLORS, MAX_DEPTH } from "../config.js";
-import { arrowLabel } from "../utils/visuals.js";
+import { MAX_DEPTH } from "../config.js";
 
 const ACTIVITY_DELAY = 180;
 const TOGGLES = ["finalArrowOnly", "showArrows", "showOpponentArrows", "showWinEstimate"];
@@ -14,7 +13,6 @@ export class AnalysisPanel {
     this.evalMeter = find("eval-meter");
     this.evalText = find("eval-text");
     this.compactEval = find("compact-eval");
-    this.arrowKey = find("arrow-key");
     this.bindHeader();
     this.bindSettings(settings, onSettingsChange);
   }
@@ -38,14 +36,11 @@ export class AnalysisPanel {
         <div class="sf-body-clip">
           <div id="sf-content">
             <div class="sf-evaluation">
-              <div class="sf-result">
-                <span id="sf-eval-title" class="sf-label">Win estimate</span>
-                <span id="sf-status" role="status" data-state="idle"></span>
-              </div>
+              <span id="sf-eval-title" class="sf-label">Win estimate</span>
               <strong id="sf-eval-text" class="sf-number">—</strong>
               <div id="sf-eval-meter" aria-hidden="true"><span></span></div>
+              <span id="sf-status" role="status" data-state="idle"></span>
             </div>
-            <div id="sf-arrow-key" role="group" aria-label="Board arrows" hidden></div>
             <div class="sf-mode-group" role="group" aria-label="Side to analyze">
               <button type="button" class="sf-mode-btn" data-mode="off" aria-pressed="true">Off</button>
               <button type="button" class="sf-mode-btn" data-mode="white" aria-pressed="false">White</button>
@@ -59,7 +54,7 @@ export class AnalysisPanel {
               <p id="sf-depth-help">Measured in half-moves. Higher depth can take longer.</p>
               <label class="sf-setting-toggle"><span>Wait for full depth</span><input type="checkbox" name="finalArrowOnly"></label>
               <label class="sf-setting-toggle"><span>Show board arrows</span><input type="checkbox" name="showArrows"></label>
-              <label class="sf-setting-toggle"><span>Show opponent predictions</span><input type="checkbox" name="showOpponentArrows"></label>
+              <label class="sf-setting-toggle"><span>Show opponent arrow</span><input type="checkbox" name="showOpponentArrows"></label>
               <label class="sf-setting-toggle"><span>Show win estimate</span><input type="checkbox" name="showWinEstimate"></label>
             </section>
           </div>
@@ -161,13 +156,14 @@ export class AnalysisPanel {
     clearTimeout(this.activityTimer);
     const display = (next, label) => {
       this.status.dataset.state = next;
+      this.evalMeter.dataset.searching = String(next === "search");
       if (this.status.textContent !== label) this.status.textContent = label;
     };
     if (state === "search") {
       if (this.status.dataset.state === "error") display("idle", "");
-      this.activityTimer = setTimeout(() => display("search", "Thinking"), ACTIVITY_DELAY);
+      this.activityTimer = setTimeout(() => display("search", "Analyzing position"), ACTIVITY_DELAY);
     } else {
-      display(state, state === "ready" ? "Done" : state === "error" ? "Unavailable" : "");
+      display(state, state === "error" ? "Analysis unavailable" : "");
     }
   }
 
@@ -175,19 +171,6 @@ export class AnalysisPanel {
     this.updateStatus(analysis.state);
     this.lastAnalysis = analysis;
     this.renderEvaluation(analysis);
-  }
-
-  showArrows(arrows) {
-    this.arrowKey.hidden = !arrows.length;
-    this.arrowKey.replaceChildren(...arrows.map((arrow) => {
-      const item = document.createElement("span");
-      item.dataset.kind = arrow.kind;
-      item.dataset.preview = String(Boolean(arrow.preview));
-      item.style.setProperty("--sf-arrow-color", arrow.kind === "own" ? ARROW_COLORS.own : ARROW_COLORS.opponent);
-      item.textContent = arrowLabel(arrow);
-      if (arrow.kind === "reply") item.title = "Predicted reply if you play the violet move";
-      return item;
-    }));
   }
 
   renderEvaluation({ result, evaluation, mode, previous }) {

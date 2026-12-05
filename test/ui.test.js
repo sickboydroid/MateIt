@@ -32,10 +32,11 @@ test("streams and caches estimates on both turns without clearing the previous e
   const depth = document.querySelector("#sf-depth-in");
   const toggle = document.querySelector("#sf-settings-btn");
   const drawer = document.querySelector("#sf-settings");
+  const meter = document.querySelector("#sf-eval-meter");
   const arrowVisible = () => Boolean(board.querySelector("#sf-svg-layer"));
   const arrow = (kind) => board.querySelector(`[data-kind="${kind}"] .sf-arrow-line`);
-  const arrowKey = document.querySelector("#sf-arrow-key");
   const choose = (mode) => document.querySelector(`[data-mode="${mode}"]`).click();
+  assert.equal(document.querySelector("#sf-arrow-key"), null);
   assert.equal(status.dataset.state, "idle");
   assert.equal(chance.textContent, "—");
   const info = (bestMove, value, depth) => ({ bestMove, score: { type: "cp", value }, depth, elapsed: 22 });
@@ -52,8 +53,9 @@ test("streams and caches estimates on both turns without clearing the previous e
   assert.equal(arrowVisible(), false);
   jobs[0].update(info("d2d4", 100, 10));
   assert.equal(arrowVisible(), true);
-  assert.equal(arrow("own").getAttribute("stroke-dasharray"), "0.23 0.16");
-  assert.match(arrowKey.textContent, /Your move · updating/);
+  assert.equal(arrow("own").getAttribute("stroke-dasharray"), null);
+  assert.equal(arrow("own").parentElement.dataset.preview, "true");
+  const previewOpacity = Number(arrow("own").parentElement.getAttribute("opacity"));
   jobs[0].update(info("e2e4", 100, 11));
   jobs[0].update(info("e2e4", 100, 11));
   assert.equal(app.bestMove, "d2d4");
@@ -62,7 +64,8 @@ test("streams and caches estimates on both turns without clearing the previous e
   t.mock.timers.tick(179);
   assert.equal(status.textContent, "");
   t.mock.timers.tick(1);
-  assert.equal(status.textContent, "Thinking");
+  assert.equal(status.textContent, "Analyzing position");
+  assert.equal(meter.dataset.searching, "true");
 
   toggle.click();
   assert.equal(drawer.hidden, false);
@@ -81,7 +84,7 @@ test("streams and caches estimates on both turns without clearing the previous e
   assert.equal(status.dataset.state, "search");
   assert.equal(chance.textContent, "60%");
   assert.deepEqual(jobs[1].limit, { type: "depth", value: 18 });
-  assert.equal(status.textContent, "Thinking");
+  assert.equal(status.textContent, "Analyzing position");
 
   const wait = drawer.querySelector('[name="finalArrowOnly"]');
   const showArrows = drawer.querySelector('[name="showArrows"]');
@@ -95,16 +98,19 @@ test("streams and caches estimates on both turns without clearing the previous e
   await flush();
   assert.equal(status.dataset.state, "ready");
   assert.equal(chance.textContent, "69%");
-  assert.equal(status.textContent, "Done");
+  assert.equal(status.textContent, "");
+  assert.equal(meter.dataset.searching, "false");
   assert.equal(arrowVisible(), true);
   assert.equal(app.bestMove, "e2e4");
-  assert.equal(arrow("own").getAttribute("stroke-dasharray"), "none");
-  assert.equal(arrow("reply").getAttribute("stroke-dasharray"), "0.025 0.17");
-  assert.notEqual(arrow("own").getAttribute("stroke"), arrow("reply").getAttribute("stroke"));
-  assert.deepEqual([...arrowKey.children].map(item => item.textContent), ["Your best move", "Opponent reply"]);
+  assert.equal(arrow("own").getAttribute("stroke-dasharray"), null);
+  assert.equal(arrow("own").parentElement.dataset.preview, "false");
+  const finalColor = arrow("own").getAttribute("stroke");
+  const finalOpacity = Number(arrow("own").parentElement.getAttribute("opacity"));
+  assert.ok(finalOpacity > previewOpacity);
+  assert.equal(board.querySelectorAll(".sf-arrow-line").length, 1);
   showOpponent.click();
   assert.ok(arrow("own"));
-  assert.equal(arrow("reply"), null);
+  assert.equal(board.querySelectorAll(".sf-arrow-line").length, 1);
   showOpponent.click();
   showArrows.click();
   assert.equal(arrowVisible(), false);
@@ -119,8 +125,7 @@ test("streams and caches estimates on both turns without clearing the previous e
   const game = new Chess();
   app.view.fen = game.move("e4").after;
   const opponent = app.process();
-  assert.equal(arrow("reply"), null);
-  assert.equal(arrowKey.hidden, true);
+  assert.equal(arrowVisible(), false);
   assert.equal(chance.textContent, "69%");
   assert.match(chance.title, /Previous position/);
   assert.equal(chance.dataset.previous, "true");
@@ -133,14 +138,20 @@ test("streams and caches estimates on both turns without clearing the previous e
   assert.equal(board.querySelector("#sf-svg-layer"), null);
   wait.click();
   assert.ok(arrow("opponent"));
-  assert.equal(arrow("opponent").getAttribute("stroke-dasharray"), "0.23 0.16");
-  assert.match(arrowKey.textContent, /Opponent · updating/);
+  assert.equal(arrow("opponent").parentElement.dataset.preview, "true");
+  assert.equal(arrow("own"), null);
   jobs[2].resolve(info("e7e5", 80, 8));
   await opponent;
   t.mock.timers.tick(180);
-  assert.equal(status.textContent, "Done");
-  assert.equal(arrow("opponent").getAttribute("stroke-dasharray"), "none");
-  assert.match(arrowKey.textContent, /Opponent prediction/);
+  assert.equal(status.textContent, "");
+  assert.equal(arrow("opponent").parentElement.dataset.preview, "false");
+  assert.notEqual(arrow("opponent").getAttribute("stroke"), finalColor);
+  assert.ok(Number(arrow("opponent").parentElement.getAttribute("opacity")) < finalOpacity);
+  assert.match(board.querySelector("#sf-svg-layer").getAttribute("aria-label"), /Opponent prediction/);
+  assert.equal(board.querySelectorAll(".sf-arrow-line").length, 1);
+  showOpponent.click();
+  assert.equal(arrowVisible(), false);
+  showOpponent.click();
   app.view.flipped = true;
   app.draw();
   assert.equal(arrow("opponent").getAttribute("y1"), "6.5");
@@ -166,7 +177,7 @@ test("streams and caches estimates on both turns without clearing the previous e
   jobs[4].reject(new Error("Worker failed"));
   await flush();
   assert.equal(status.dataset.state, "error");
-  assert.equal(status.textContent, "Unavailable");
+  assert.equal(status.textContent, "Analysis unavailable");
 
   const mateResult = { depth: 12, bestMove: "e2e4", score: { type: "mate", value: 6 } };
   app.ui.showAnalysis({ state: "ready", result: mateResult, evaluation: summarizeEvaluation(mateResult, "w", "w"), mode: "white" });

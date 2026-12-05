@@ -10,12 +10,10 @@ export function parseSearchInfo(line) {
   if (!depth || !score || /\b(?:lowerbound|upperbound)\b/.test(line)) return null;
 
   const wdl = line.match(/\bwdl (\d+) (\d+) (\d+)\b/);
-  const variation = line.match(/\bpv\s+(\S+)(?:\s+(\S+))?/);
   return {
     depth: Number(depth[1]),
     elapsed: Number(line.match(/\btime (\d+)\b/)?.[1] ?? 0),
-    bestMove: parseMove(variation?.[1]),
-    reply: parseMove(variation?.[2]),
+    bestMove: parseMove(line.match(/\bpv\s+(\S+)/)?.[1]),
     score: { type: score[1], value: Number(score[2]) },
     wdl: wdl ? wdl.slice(1).map(Number) : null,
   };
