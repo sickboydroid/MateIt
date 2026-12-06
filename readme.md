@@ -2,9 +2,9 @@
 
 MateIt analyzes Chess.com positions using a bundled Stockfish engine. The engine runs locally in the extension and positions stay in your browser.
 
-![MateIt analyzes a chess position, marks the rook’s move with an orange arrow, and shows checkmate after Rxe8#](screenshots/demo.gif)
+![MateIt’s orange arrows guide White from mate in three to checkmate against a Chess.com bot](screenshots/demo.gif)
 
-*The rook gets the last word with `Rxe8#`.*
+*From mate in three to `Nb7#` against a Chess.com bot.*
 
 ## ⚙️ Installation
 
