@@ -53,6 +53,12 @@ Run `npm test` for the board, engine, and UI tests, then `npm run build` to pack
 - `src/content/chess/` reads the board and position. `src/content/app.js` coordinates searches, `src/content/ui/panel.js` renders the controls and evaluation, and `src/content/utils/visuals.js` draws the board arrow.
 - `src/background.js` opens the offscreen document. `src/engine/session.js` keeps a WebAssembly worker warm, streams UCI updates, and waits for canceled searches to finish before starting the latest position. The content script caches completed results for recent positions.
 
+## Community
+
+- [Contributing guide](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md) and [Accessibility statement](ACCESSIBILITY.md)
+- MateIt's original code uses the [ISC license](LICENSE). The bundled Stockfish engine uses the [GNU GPL v3](public/engine/COPYING.txt).
+
 ## 👏 Credits
 
 - **Stockfish:** The bundled [Stockfish.js 10.0.2 WebAssembly build](https://www.npmjs.com/package/stockfish.js/v/10.0.2) is distributed under GPLv3. See the [upstream source](https://github.com/lichess-org/stockfish.js/tree/ddugovic) and the [license](public/engine/COPYING.txt).
