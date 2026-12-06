@@ -8,9 +8,20 @@ MateIt analyzes Chess.com positions using a bundled Stockfish engine. The engine
 
 ## ⚙️ Installation
 
+MateIt v1.8.3 is under review for Microsoft Edge Add-ons. Edge users can install it from GitHub using the steps below.
+
+### Install from GitHub
+
 1. [Download MateIt.zip](https://github.com/sickboydroid/MateIt/releases/latest/download/MateIt.zip) and extract it.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and choose the extracted folder containing `manifest.json`. Open a Chess.com board to see the panel.
+2. Open your browser’s extensions page and turn on **Developer mode**.
+
+   | Browser | Extensions page |
+   | --- | --- |
+   | Chrome | `chrome://extensions` |
+   | Brave | `brave://extensions` |
+   | Microsoft Edge | `edge://extensions` |
+
+3. Click **Load unpacked** and choose the extracted folder containing `manifest.json`. Open a Chess.com analysis board or bot game to see the panel.
 
 For updates, extract the new files over the existing folder, click **Reload** on the MateIt extension card, and refresh any open Chess.com tabs.
 
