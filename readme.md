@@ -2,9 +2,9 @@
 
 MateIt analyzes Chess.com positions using a bundled Stockfish engine. The engine runs locally in the extension and positions stay in your browser.
 
-![MateIt suggests Qxd4 against a Chess.com bot, with a 97% win estimate and a +8.57 evaluation](screenshots/screenshot.jpg)
+![MateIt shows mate in one and an orange arrow from the white rook on e1 to e8](screenshots/screenshot.png)
 
-*White’s queen clocked in for the knight shift.*
+*The rook gets the last word with `Rxe8#`.*
 
 ## ⚙️ Installation
 
