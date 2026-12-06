@@ -2,13 +2,13 @@
 
 MateIt analyzes Chess.com positions using a bundled Stockfish engine. The engine runs locally in the extension and positions stay in your browser.
 
-![MateIt shows mate in one and an orange arrow from the white rook on e1 to e8](screenshots/screenshot.png)
+![MateIt analyzes a chess position, marks the rook’s move with an orange arrow, and shows checkmate after Rxe8#](screenshots/demo.gif)
 
 *The rook gets the last word with `Rxe8#`.*
 
 ## ⚙️ Installation
 
-MateIt v1.8.3 is under review for Microsoft Edge Add-ons. Edge users can install it from GitHub using the steps below.
+[**Get MateIt for Microsoft Edge**](https://microsoftedge.microsoft.com/addons/detail/mateit/ikcdmnlocfnlkjppbbgdkmncbipbpicn)
 
 ### Install from GitHub
 
