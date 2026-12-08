@@ -227,19 +227,102 @@ test("streams and caches estimates on both turns without clearing the previous e
   assert.equal(document.querySelector("#sf-best-text"), null);
 });
 
+test("timer controls gate both move hints and ignore results from a previous position", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { window } = new JSDOM();
+  t.after(() => window.close());
+  const { document } = window;
+  Object.assign(globalThis, { window, document, MutationObserver: window.MutationObserver });
+  const app = new AnalysisApp({ showMoveText: true, showOpponentMoves: true, finalArrowOnly: true });
+  const board = document.createElement("div");
+  document.body.append(board);
+  app.view = { board, fen: DEFAULT_POSITION, flipped: false };
+
+  const jobs = [];
+  t.mock.method(app.engine, "getBestMove", (_id, limit, _fen, update) => {
+    const job = Promise.withResolvers();
+    jobs.push({ ...job, limit, update });
+    return job.promise;
+  });
+  const find = (selector) => document.querySelector(selector);
+  const moveText = () => find("#sf-move-text").textContent;
+  const arrow = () => Boolean(board.querySelector("#sf-svg-layer"));
+  const info = (bestMove) => ({ depth: 1, elapsed: 10, bestMove, score: { type: "cp", value: 20 } });
+
+  assert.equal(find('[value="depth"]').checked, true);
+  assert.equal(find("#sf-time-options").hidden, true);
+  find("#sf-settings-btn").click();
+  find('[value="time"]').click();
+  assert.equal(find("#sf-depth-options").hidden, true);
+  assert.equal(find("#sf-time-options").hidden, false);
+  const time = find("#sf-time-in");
+  assert.equal(time.value, "2000");
+  time.value = "60001";
+  time.dispatchEvent(new window.Event("change"));
+  assert.equal(time.value, "60000");
+  time.value = "500";
+  time.dispatchEvent(new window.Event("change"));
+
+  find('[data-mode="white"]').click();
+  assert.deepEqual(jobs[0].limit, { type: "time", value: 500 });
+  jobs[0].update(info("d2d4"));
+  assert.equal(arrow(), false);
+  assert.equal(moveText(), "");
+  jobs[0].resolve(info("e2e4"));
+  await flush();
+  t.mock.timers.tick(499);
+  assert.equal(arrow(), false);
+  assert.equal(moveText(), "");
+  t.mock.timers.tick(1);
+  assert.equal(arrow(), true);
+  assert.equal(moveText(), "e4");
+
+  const early = find('[name="allowEarlyMove"]');
+  early.click();
+  assert.deepEqual(jobs[1].limit, { type: "time", value: 500 });
+  jobs[1].update(info("d2d4"));
+  assert.equal(arrow(), true);
+  assert.equal(moveText(), "d4");
+  jobs[1].resolve(info("e2e4"));
+  await flush();
+  assert.equal(moveText(), "e4");
+
+  early.click();
+  jobs[2].resolve(info("d2d4"));
+  await flush();
+  t.mock.timers.tick(100);
+  app.view.fen = new Chess().move("e4").after;
+  const opponent = app.process();
+  assert.deepEqual(jobs[3].limit, { type: "time", value: 500 });
+  jobs[3].update(info("e7e5"));
+  t.mock.timers.tick(400);
+  assert.equal(arrow(), false);
+  assert.equal(moveText(), "");
+  t.mock.timers.tick(100);
+  assert.equal(moveText(), "e5");
+  jobs[3].resolve(info("c7c5"));
+  await opponent;
+  assert.equal(moveText(), "c5");
+});
+
 test("saved settings retain preferences and make opponent suggestions opt-in after upgrading", async () => {
   let saved = { mateitAnalysisSettings: { showOpponentArrows: true } };
   globalThis.chrome = { storage: { local: {
     async get() { return saved; },
     async set(value) { saved = value; },
   } } };
-  assert.equal((await loadSettings()).showOpponentMoves, false);
+  const upgraded = await loadSettings();
+  assert.equal(upgraded.showOpponentMoves, false);
+  assert.equal(upgraded.limitType, "depth");
+  assert.equal(upgraded.allowEarlyMove, false);
   await saveSettings({
-    mode: "white", depthVal: 30, finalArrowOnly: true, showArrows: false,
+    mode: "white", limitType: "time", depthVal: 30, timeVal: 500, allowEarlyMove: true,
+    finalArrowOnly: true, showArrows: false,
     showOpponentMoves: true, showMoveText: true, showWinEstimate: true, animateSearch: false,
   });
   assert.deepEqual(await loadSettings(), {
-    depthVal: 20, finalArrowOnly: true, showArrows: false,
+    limitType: "time", depthVal: 20, timeVal: 500, allowEarlyMove: true,
+    finalArrowOnly: true, showArrows: false,
     showOpponentMoves: true, showMoveText: true, showWinEstimate: true, animateSearch: false,
   });
 });

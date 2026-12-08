@@ -1,7 +1,23 @@
-import { MAX_DEPTH } from "../config.js";
+import { MAX_DEPTH, MAX_SEARCH_TIME } from "../config.js";
 
 const ACTIVITY_DELAY = 180;
-const TOGGLES = ["finalArrowOnly", "showArrows", "showOpponentMoves", "showMoveText", "showWinEstimate", "animateSearch"];
+const TOGGLES = [
+  ["finalArrowOnly", "Show only the final move", "Hide suggestions until Stockfish reaches the chosen depth."],
+  ["allowEarlyMove", "Show moves early", "Show Stockfish’s best move so far while it keeps thinking. Turn this off to wait for the timer."],
+  ["showArrows", "Board arrows", "Draw suggested moves on the board."],
+  ["showMoveText", "Moves as text", "Show the suggested move in the panel, for example Nf3."],
+  ["showOpponentMoves", "Opponent suggestions", "Show what Stockfish would play on the other side’s turn."],
+  ["showWinEstimate", "Win estimate", "Show a percentage for your side. Turn this off to see the engine score instead."],
+  ["animateSearch", "Animate searches", "Add a moving highlight while Stockfish is thinking."],
+];
+
+function toggleMarkup(key) {
+  const [, label, help] = TOGGLES.find(([name]) => key === name);
+  return `<label class="sf-setting-toggle">
+    <span>${label}<span class="sf-setting-help" id="sf-help-${key}">${help}</span></span>
+    <input type="checkbox" name="${key}" aria-label="${label}" aria-describedby="sf-help-${key}">
+  </label>`;
+}
 
 export class AnalysisPanel {
   constructor(settings, onSettingsChange) {
@@ -60,24 +76,38 @@ export class AnalysisPanel {
             </div>
             <section id="sf-settings" aria-label="MateIt settings" hidden>
               <fieldset>
-                <legend>Analysis</legend>
-                <div class="sf-result">
-                  <label for="sf-depth-in">Search depth</label>
-                  <input type="number" id="sf-depth-in" min="1" max="${MAX_DEPTH}" aria-describedby="sf-depth-help">
+                <legend>Search mode</legend>
+                <div class="sf-search-options">
+                  <label><input type="radio" name="sf-limit-type" value="depth"><span>Depth</span></label>
+                  <label><input type="radio" name="sf-limit-type" value="time"><span>Timer</span></label>
                 </div>
-                <p id="sf-depth-help">Higher depth looks further ahead and takes longer.</p>
-                <label class="sf-setting-toggle"><span>Wait for final move</span><input type="checkbox" name="finalArrowOnly"></label>
+                <div id="sf-depth-options">
+                  <div class="sf-result">
+                    <label for="sf-depth-in">Search depth</label>
+                    <input type="number" id="sf-depth-in" class="sf-setting-number" min="1" max="${MAX_DEPTH}" aria-describedby="sf-depth-help">
+                  </div>
+                  <p id="sf-depth-help" class="sf-setting-help">Higher depth looks further ahead and usually takes longer.</p>
+                  ${toggleMarkup("finalArrowOnly")}
+                </div>
+                <div id="sf-time-options" hidden>
+                  <div class="sf-result">
+                    <label for="sf-time-in">Thinking time (ms)</label>
+                    <input type="number" id="sf-time-in" class="sf-setting-number" min="1" max="${MAX_SEARCH_TIME}" aria-describedby="sf-time-help">
+                  </div>
+                  <p id="sf-time-help" class="sf-setting-help">Give Stockfish this long to think each turn. 1,000 ms is 1 second.</p>
+                  ${toggleMarkup("allowEarlyMove")}
+                </div>
               </fieldset>
               <fieldset>
                 <legend>Move hints</legend>
-                <label class="sf-setting-toggle"><span>Board arrows</span><input type="checkbox" name="showArrows"></label>
-                <label class="sf-setting-toggle"><span>Moves as text</span><input type="checkbox" name="showMoveText"></label>
-                <label class="sf-setting-toggle"><span>Opponent suggestions</span><input type="checkbox" name="showOpponentMoves"></label>
+                ${toggleMarkup("showArrows")}
+                ${toggleMarkup("showMoveText")}
+                ${toggleMarkup("showOpponentMoves")}
               </fieldset>
               <fieldset>
                 <legend>Display</legend>
-                <label class="sf-setting-toggle"><span>Win estimate</span><input type="checkbox" name="showWinEstimate"></label>
-                <label class="sf-setting-toggle"><span>Animate searches</span><input type="checkbox" name="animateSearch"></label>
+                ${toggleMarkup("showWinEstimate")}
+                ${toggleMarkup("animateSearch")}
               </fieldset>
             </section>
           </div>
@@ -131,26 +161,43 @@ export class AnalysisPanel {
     const panel = this.element;
     const toggle = panel.querySelector("#sf-settings-btn");
     const drawer = panel.querySelector("#sf-settings");
-    const input = panel.querySelector("#sf-depth-in");
 
     toggle.addEventListener("click", () => {
       drawer.hidden = !drawer.hidden;
       toggle.setAttribute("aria-expanded", String(!drawer.hidden));
     });
-    input.value = settings.depthVal;
-    input.addEventListener("change", () => {
-      const value = input.valueAsNumber;
-      const depth = Number.isInteger(value)
-        ? Math.max(Number(input.min), Math.min(Number(input.max), value))
-        : settings.depthVal;
-      input.value = depth;
-      if (depth !== settings.depthVal) {
-        settings.depthVal = depth;
-        onSettingsChange("depthVal");
-      }
-    });
+    const depthOptions = drawer.querySelector("#sf-depth-options");
+    const timeOptions = drawer.querySelector("#sf-time-options");
+    const showSearchOptions = () => {
+      depthOptions.hidden = settings.limitType !== "depth";
+      timeOptions.hidden = settings.limitType !== "time";
+    };
+    showSearchOptions();
+    for (const radio of drawer.querySelectorAll('[name="sf-limit-type"]')) {
+      radio.checked = radio.value === settings.limitType;
+      radio.addEventListener("change", () => {
+        settings.limitType = radio.value;
+        showSearchOptions();
+        onSettingsChange("limitType");
+      });
+    }
+    for (const [id, key] of [["sf-depth-in", "depthVal"], ["sf-time-in", "timeVal"]]) {
+      const input = drawer.querySelector(`#${id}`);
+      input.value = settings[key];
+      input.addEventListener("change", () => {
+        const value = input.valueAsNumber;
+        const next = Number.isInteger(value)
+          ? Math.max(Number(input.min), Math.min(Number(input.max), value))
+          : settings[key];
+        input.value = next;
+        if (next !== settings[key]) {
+          settings[key] = next;
+          onSettingsChange(key);
+        }
+      });
+    }
 
-    for (const key of TOGGLES) {
+    for (const [key] of TOGGLES) {
       const checkbox = drawer.querySelector(`input[name="${key}"]`);
       checkbox.checked = settings[key];
       checkbox.addEventListener("change", () => {

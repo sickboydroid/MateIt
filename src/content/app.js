@@ -17,7 +17,7 @@ export class AnalysisApp {
     this.engine = new LocalEngineService();
     this.ui = new AnalysisPanel(this.settings, (key) => {
       if (key !== "mode") saveSettings(this.settings);
-      if (key === "mode" || key === "depthVal") this.process();
+      if (["mode", "limitType", "depthVal", "timeVal", "allowEarlyMove"].includes(key)) this.process();
       else if (key !== "showWinEstimate") this.draw();
     });
     this.view = {};
@@ -37,10 +37,11 @@ export class AnalysisApp {
   }
 
   draw() {
-    const { showArrows, showOpponentMoves, showMoveText, finalArrowOnly, animateSearch } = this.settings;
+    const { showArrows, showOpponentMoves, showMoveText, limitType, finalArrowOnly, animateSearch } = this.settings;
     const preview = this.analysisState === "search";
     const kind = this.arrowSide;
-    const move = (!finalArrowOnly || !preview) && (kind === "own" || showOpponentMoves) ? this.bestMove : null;
+    const hideMove = this.waitingForTimer || (limitType === "depth" && finalArrowOnly && preview);
+    const move = !hideMove && (kind === "own" || showOpponentMoves) ? this.bestMove : null;
     const arrow = showArrows && move ? { move, kind, preview, animateSearch } : null;
     Visuals.drawArrow(this.view.board, arrow, this.view.flipped);
     this.ui.showMove(showMoveText && move ? formatSuggestedMove(this.view.fen, move) : "", kind);
@@ -48,8 +49,10 @@ export class AnalysisApp {
 
   async process() {
     const { board, fen } = this.view;
-    const { mode, depthVal } = this.settings;
+    const { mode, limitType, depthVal, timeVal, allowEarlyMove } = this.settings;
     const request = ++this.request;
+    clearTimeout(this.revealTimer);
+    this.waitingForTimer = false;
     this.engine.cancel();
     this.bestMove = null;
     this.analysisState = "idle";
@@ -64,11 +67,12 @@ export class AnalysisApp {
     const side = mode === "white" ? "w" : "b";
     const ownTurn = turn === side;
     this.arrowSide = ownTurn ? "own" : "opponent";
-    const limit = ownTurn
-      ? { type: "depth", value: depthVal }
-      : { type: "depth", value: Math.min(depthVal, QUICK_DEPTH), movetime: QUICK_TIME };
+    const timed = limitType === "time";
+    let limit = { type: "depth", value: depthVal };
+    if (timed) limit = { type: "time", value: timeVal };
+    else if (!ownTurn) limit = { type: "depth", value: Math.min(depthVal, QUICK_DEPTH), movetime: QUICK_TIME };
 
-    const previewDepth = ownTurn ? Math.ceil(limit.value / 2) : 1;
+    const previewDepth = ownTurn && !timed ? Math.ceil(depthVal / 2) : 1;
     let challenger;
     const render = (state, result) => {
       if (result?.score && (this.reading?.fen !== fen || result.depth >= this.reading.result.depth)) {
@@ -104,7 +108,7 @@ export class AnalysisApp {
     }
 
     const cached = this.cache.get(fen);
-    if (cached) {
+    if (!timed && cached) {
       this.reading = { fen, turn, result: cached.result };
       if ((!ownTurn && cached.result.score) ||
           (cached.limit.value === limit.value && cached.limit.movetime === limit.movetime)) {
@@ -113,20 +117,39 @@ export class AnalysisApp {
       }
     }
 
+    let heldResult;
+    if (timed && !allowEarlyMove) {
+      this.waitingForTimer = true;
+      this.revealTimer = setTimeout(() => {
+        if (request !== this.request) return;
+        this.waitingForTimer = false;
+        if (heldResult) render("ready", heldResult);
+        else this.draw();
+      }, timeVal);
+    }
+
     render("search");
     try {
       const result = await this.engine.getBestMove(request, limit, fen, (update) => {
         if (request === this.request) render("search", update);
       });
       if (request !== this.request) return;
-      if (result) {
+      if (!timed && result) {
         this.cache.delete(fen);
         this.cache.set(fen, { limit, result });
         if (this.cache.size > CACHE_SIZE) this.cache.delete(this.cache.keys().next().value);
       }
+      if (this.waitingForTimer && result?.bestMove) {
+        heldResult = result;
+        return;
+      }
+      clearTimeout(this.revealTimer);
+      this.waitingForTimer = false;
       render(result ? "ready" : "board", result);
     } catch (error) {
       if (request !== this.request) return;
+      clearTimeout(this.revealTimer);
+      this.waitingForTimer = false;
       render("error");
       console.warn("MateIt analysis failed", error);
     }

@@ -37,9 +37,9 @@ npm run build
 ## 🚀 Usage
 
 1. Open the toolbar popup. If you're already on Chess.com, it prompts you to start a bot game or open an analysis board. On other sites it offers an **Open Chess.com** button.
-2. Once the board loads, select **White** or **Black** in the overlay. MateIt runs the configured search for your side and a short evaluation for the opponent's turn. Select **Off** to cancel analysis.
+2. Once the board loads, select **White** or **Black** in the overlay. In Depth mode, MateIt runs the configured search for your side and a short evaluation on the opponent's turn. Select **Off** to cancel analysis.
 3. The panel shows your side’s win estimate and engine score, including forced mates such as **+M6**.
-4. Open **Settings** to adjust search depth or choose how move hints appear. MateIt saves your preferences locally.
+4. Open **Settings** to choose **Depth** or **Timer**. Depth is the default. Timer gives Stockfish the entered thinking time in milliseconds each turn. Move hints appear when the timer ends, or as soon as Stockfish has a suggestion if you turn on **Show moves early**. MateIt saves your preferences locally.
 
 MateIt can follow a board in Focus Mode when Chess.com hides the move list. If you load a focused board midgame, castling rights depend on having the move history.
 

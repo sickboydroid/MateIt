@@ -290,7 +290,11 @@
 #sf-settings {
   margin: 0;
   border-top: 1px solid var(--mateit-border);
-  padding-top: 9px;
+  max-height: min(430px, calc(100dvh - 210px));
+  padding: 9px 5px 0 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 #sf-settings fieldset {
@@ -307,7 +311,7 @@
 #sf-settings legend {
   box-sizing: border-box;
   width: 100%;
-  margin-bottom: 3px;
+  margin-bottom: 7px;
   padding: 0 2px 4px;
   border-bottom: 1px solid var(--mateit-border);
   color: var(--mateit-muted);
@@ -319,12 +323,61 @@
   font-weight: 610;
 }
 
-#sf-depth-in {
+#sf-panel .sf-search-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px;
+  margin-bottom: 10px;
+  padding: 2px;
+  border: 1px solid var(--mateit-border);
+  border-radius: 8px;
+  background: var(--mateit-surface);
+}
+
+#sf-panel .sf-search-options label {
+  position: relative;
+  text-align: center;
+  cursor: pointer;
+}
+
+#sf-panel .sf-search-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+#sf-panel .sf-search-options span {
+  display: block;
+  padding: 5px 4px;
+  border-radius: 5px;
+  color: var(--mateit-muted);
+}
+
+#sf-panel .sf-search-options label:hover span {
+  color: var(--mateit-text);
+  background: var(--mateit-hover);
+}
+
+#sf-panel .sf-search-options input:checked + span {
+  color: var(--mateit-accent);
+  background: var(--mateit-accent-dark);
+}
+
+#sf-panel .sf-search-options input:focus-visible + span {
+  outline: 2px solid var(--mateit-accent);
+  outline-offset: -2px;
+}
+
+#sf-panel .sf-setting-number {
   box-sizing: border-box;
   background: var(--mateit-surface);
   border: 1px solid var(--mateit-border);
   color: var(--mateit-text);
-  width: 60px;
+  width: 76px;
   padding: 4px 6px;
   border-radius: 6px;
   text-align: center;
@@ -332,16 +385,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-#sf-depth-help {
-  margin: 5px 2px 8px;
+#sf-panel .sf-setting-help {
+  display: block;
+  margin: 2px 0 0;
   color: var(--mateit-muted);
   font-size: 11px;
+  font-weight: 400;
+}
+
+#sf-settings p.sf-setting-help {
+  margin: 5px 2px 4px;
 }
 
 #sf-panel .sf-setting-toggle {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   padding: 6px 2px;
   font-size: 12px;
@@ -350,7 +409,7 @@
 
 #sf-panel .sf-setting-toggle input {
   flex: none;
-  margin: 0;
+  margin: 2px 0 0;
   accent-color: var(--mateit-accent);
 }
 
